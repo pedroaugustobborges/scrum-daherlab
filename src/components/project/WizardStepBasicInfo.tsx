@@ -61,13 +61,14 @@ interface DisplayParticipant {
 }
 
 const roleOptions = [
+  { value: 'responsavel',   label: 'Responsável',   color: '#f59e0b' },
   { value: 'product_owner', label: 'Product Owner', color: '#6366f1' },
   { value: 'scrum_master',  label: 'Scrum Master',  color: '#8b5cf6' },
   { value: 'developer',     label: 'Developer',     color: '#10b981' },
   { value: 'stakeholder',   label: 'Stakeholder',   color: '#6b7280' },
 ]
 
-const ROLE_PRIORITY = ['product_owner', 'scrum_master', 'developer', 'stakeholder']
+const ROLE_PRIORITY = ['responsavel', 'product_owner', 'scrum_master', 'developer', 'stakeholder']
 
 const statusOptions = [
   { value: 'active',    label: 'Ativo',      color: '#10b981' },
@@ -209,10 +210,19 @@ export default function WizardStepBasicInfo({
   }
 
   const updateRole = (userId: string, role: string) => {
-    setParticipantOverrides((prev) => ({
-      ...prev,
-      [userId]: { ...(prev[userId] ?? {}), role },
-    }))
+    setParticipantOverrides((prev) => {
+      const next = { ...prev }
+      // Only one Responsável per project — demote the previous holder to developer
+      if (role === 'responsavel') {
+        displayParticipants.forEach((p) => {
+          if (p.userId !== userId && (next[p.userId]?.role ?? p.role) === 'responsavel') {
+            next[p.userId] = { ...(next[p.userId] ?? {}), role: 'developer' }
+          }
+        })
+      }
+      next[userId] = { ...(next[userId] ?? {}), role }
+      return next
+    })
   }
 
   const toggleAll = (included: boolean) => {

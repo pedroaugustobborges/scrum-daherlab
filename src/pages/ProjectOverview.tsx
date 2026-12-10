@@ -38,6 +38,7 @@ interface ProjectMember {
 }
 
 const ROLE_CONFIG: Record<string, { label: string; color: string }> = {
+  responsavel:   { label: "Responsável",   color: "#f59e0b" },
   product_owner: { label: "Product Owner", color: "#6366f1" },
   scrum_master:  { label: "Scrum Master",  color: "#8b5cf6" },
   developer:     { label: "Desenvolvedor", color: "#10b981" },
@@ -46,7 +47,7 @@ const ROLE_CONFIG: Record<string, { label: string; color: string }> = {
 };
 
 // Role priority for deduplication (lower index = higher priority kept)
-const ROLE_PRIORITY = ["product_owner", "scrum_master", "developer", "stakeholder", "member"];
+const ROLE_PRIORITY = ["responsavel", "product_owner", "scrum_master", "developer", "stakeholder", "member"];
 
 export default function ProjectOverview() {
   const { project, config } = useProjectContext();

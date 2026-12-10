@@ -2,7 +2,6 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import {
   TextField,
   Button,
-  MenuItem,
   Box,
   Stack,
   InputAdornment,
@@ -57,12 +56,6 @@ interface SelectedMember {
   role: string;
 }
 
-const roleOptions = [
-  { value: "product_owner", label: "Product Owner", color: "#6366f1" },
-  { value: "scrum_master", label: "Scrum Master", color: "#8b5cf6" },
-  { value: "developer", label: "Developer", color: "#10b981" },
-  { value: "stakeholder", label: "Stakeholder", color: "#6b7280" },
-];
 
 export default function CreateTeamModal({
   open,
@@ -78,7 +71,6 @@ export default function CreateTeamModal({
   const [selectedMembers, setSelectedMembers] = useState<SelectedMember[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [showDropdown, setShowDropdown] = useState(false);
-  const [selectedRole, setSelectedRole] = useState("developer");
   const [formData, setFormData] = useState({
     name: "",
     description: "",
@@ -185,7 +177,6 @@ export default function CreateTeamModal({
       setSelectedMembers([]);
       setSearchQuery("");
       setShowDropdown(false);
-      setSelectedRole("developer");
       setAiSuggestion("");
       setSuggestionSelected(false);
     }
@@ -231,7 +222,7 @@ export default function CreateTeamModal({
         userId: profile.id,
         userName: profile.full_name || "Sem nome",
         avatarUrl: profile.avatar_url,
-        role: selectedRole,
+        role: "member",
       },
     ]);
     setSearchQuery("");
@@ -242,8 +233,8 @@ export default function CreateTeamModal({
     setSelectedMembers((prev) => prev.filter((m) => m.userId !== userId));
   };
 
-  const getRoleConfig = (role: string) => {
-    return roleOptions.find((r) => r.value === role) || roleOptions[3];
+  const getRoleConfig = (_role: string) => {
+    return { label: "Membro", color: "#6366f1" };
   };
 
   const availableProfiles = profiles.filter(
@@ -736,7 +727,6 @@ export default function CreateTeamModal({
                         </Box>
                       ) : (
                         searchResults.map((profile, idx) => {
-                          const roleConf = getRoleConfig(selectedRole);
                           return (
                             <Box
                               key={profile.id}
@@ -782,19 +772,6 @@ export default function CreateTeamModal({
                               >
                                 {profile.full_name || "Sem nome"}
                               </Typography>
-                              <Chip
-                                label={`+ ${roleConf.label}`}
-                                size="small"
-                                sx={{
-                                  height: 20,
-                                  fontSize: "0.62rem",
-                                  fontWeight: 700,
-                                  bgcolor: `${roleConf.color}18`,
-                                  color: roleConf.color,
-                                  border: `1px solid ${roleConf.color}30`,
-                                  "& .MuiChip-label": { px: 1 },
-                                }}
-                              />
                             </Box>
                           );
                         })
@@ -804,32 +781,6 @@ export default function CreateTeamModal({
                 </Box>
               </ClickAwayListener>
 
-              {/* Role selector */}
-              <TextField
-                select
-                label="Função"
-                value={selectedRole}
-                onChange={(e) => setSelectedRole(e.target.value)}
-                size="small"
-                sx={{ minWidth: 148 }}
-              >
-                {roleOptions.map((option) => (
-                  <MenuItem key={option.value} value={option.value}>
-                    <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                      <Box
-                        sx={{
-                          width: 10,
-                          height: 10,
-                          borderRadius: "50%",
-                          backgroundColor: option.color,
-                          flexShrink: 0,
-                        }}
-                      />
-                      {option.label}
-                    </Box>
-                  </MenuItem>
-                ))}
-              </TextField>
             </Box>
 
             <Typography
@@ -837,7 +788,7 @@ export default function CreateTeamModal({
               color="text.secondary"
               sx={{ display: "block", mt: 0.75 }}
             >
-              Selecione a função desejada e clique no membro para adicioná-lo
+              Clique no membro para adicioná-lo ao time
             </Typography>
           </Box>
 

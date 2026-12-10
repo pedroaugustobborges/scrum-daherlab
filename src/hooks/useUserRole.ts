@@ -47,73 +47,58 @@ export function useUserRole(projectId?: string, teamId?: string): UseUserRoleRes
           console.error('Error fetching user role:', error)
         }
         userRole = data?.role || null
-        console.log('[useUserRole] Team check - teamId:', teamId, 'role:', userRole)
       } else if (projectId) {
-        // Find teams associated with this project through two relationships:
-        // 1. project_teams junction table
-        // 2. sprints table (sprints have both team_id and project_id)
-
-        const teamIdsSet = new Set<string>()
-
-        // Method 1: Check project_teams junction table
-        const { data: projectTeamsData, error: projectTeamsError } = await supabase
-          .from('project_teams')
-          .select('team_id')
+        // 1. Check project_members (project-scoped role — the new source of truth)
+        const { data: pmData, error: pmError } = await supabase
+          .from('project_members')
+          .select('role')
           .eq('project_id', projectId)
+          .eq('user_id', user.id)
+          .maybeSingle()
 
-        console.log('[useUserRole] project_teams query for projectId:', projectId, 'result:', projectTeamsData, 'error:', projectTeamsError)
+        if (!pmError && pmData?.role) {
+          userRole = pmData.role
+        } else {
+          // 2. Legacy fallback: derive role from team membership
+          const teamIdsSet = new Set<string>()
 
-        if (!projectTeamsError && projectTeamsData) {
-          projectTeamsData.forEach((pt) => {
+          const { data: projectTeamsData } = await supabase
+            .from('project_teams')
+            .select('team_id')
+            .eq('project_id', projectId)
+
+          ;(projectTeamsData || []).forEach((pt: any) => {
             if (pt.team_id) teamIdsSet.add(pt.team_id)
           })
-        }
 
-        // Method 2: Check sprints table
-        const { data: sprintsData, error: sprintsError } = await supabase
-          .from('sprints')
-          .select('team_id')
-          .eq('project_id', projectId)
+          const { data: sprintsData } = await supabase
+            .from('sprints')
+            .select('team_id')
+            .eq('project_id', projectId)
 
-        console.log('[useUserRole] sprints query for projectId:', projectId, 'result:', sprintsData, 'error:', sprintsError)
-
-        if (!sprintsError && sprintsData) {
-          sprintsData.forEach((s) => {
+          ;(sprintsData || []).forEach((s: any) => {
             if (s.team_id) teamIdsSet.add(s.team_id)
           })
-        }
 
-        const teamIds = Array.from(teamIdsSet)
-        console.log('[useUserRole] Found team IDs:', teamIds)
+          const teamIds = Array.from(teamIdsSet)
+          if (teamIds.length > 0) {
+            const { data: memberData } = await supabase
+              .from('team_members')
+              .select('role')
+              .eq('user_id', user.id)
+              .in('team_id', teamIds)
 
-        if (teamIds.length > 0) {
-          // Check user's role in those teams
-          const { data: memberData, error: memberError } = await supabase
-            .from('team_members')
-            .select('role, team_id')
-            .eq('user_id', user.id)
-            .in('team_id', teamIds)
-
-          console.log('[useUserRole] team_members query for userId:', user.id, 'teamIds:', teamIds, 'result:', memberData, 'error:', memberError)
-
-          if (memberError && memberError.code !== 'PGRST116') {
-            console.error('Error fetching user roles:', memberError)
+            if (memberData && memberData.length > 0) {
+              const roles = memberData.map((d: any) => d.role)
+              const allStakeholder = roles.every((r) => r === 'stakeholder')
+              userRole = allStakeholder
+                ? 'stakeholder'
+                : roles.find((r) => r !== 'stakeholder') || roles[0]
+            }
           }
-
-          // If user has multiple roles across teams for this project,
-          // they are only stakeholder if ALL their roles are stakeholder
-          if (memberData && memberData.length > 0) {
-            const roles = memberData.map((d) => d.role)
-            console.log('[useUserRole] User roles in project teams:', roles)
-            const allStakeholder = roles.every((r) => r === 'stakeholder')
-            userRole = allStakeholder ? 'stakeholder' : roles.find((r) => r !== 'stakeholder') || roles[0]
-          }
-        } else {
-          console.log('[useUserRole] No teams found for project, user role will be null')
         }
       }
 
-      console.log('[useUserRole] Final role:', userRole, 'isStakeholder:', userRole === 'stakeholder')
       setRole(userRole)
       setIsStakeholder(userRole === 'stakeholder')
     } catch (error) {

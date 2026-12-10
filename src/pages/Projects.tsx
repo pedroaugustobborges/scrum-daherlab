@@ -58,6 +58,7 @@ import { ProjectCreationWizard } from "@/components/project";
 import EditProjectModal from "@/components/EditProjectModal";
 import DeleteProjectModal from "@/components/DeleteProjectModal";
 import { supabase } from "@/lib/supabase";
+import { useAuth } from "@/contexts/AuthContext";
 import { exportProjectsToPDF } from "@/utils/exportProjectsToPDF";
 import toast from "react-hot-toast";
 
@@ -119,6 +120,7 @@ export default function Projects() {
   const theme = useTheme();
   const isDarkMode = theme.palette.mode === "dark";
   const navigate = useNavigate();
+  const { user, isAdmin } = useAuth();
   const [projects, setProjects] = useState<Project[]>([]);
   const [teams, setTeams] = useState<Team[]>([]);
   const [projectTeams, setProjectTeams] = useState<Record<string, string[]>>(
@@ -146,7 +148,52 @@ export default function Projects() {
   const fetchData = async () => {
     setLoading(true);
     try {
-      // Fetch projects, teams, and project_teams in parallel
+      // ── Determine which project IDs this user can access ──
+      let accessibleProjectIds: Set<string> | null = null; // null = all (admin)
+
+      if (!isAdmin && user?.id) {
+        // 1. Projects where the user has an explicit project_members entry
+        const { data: pmRows } = await supabase
+          .from("project_members")
+          .select("project_id")
+          .eq("user_id", user.id);
+        const pmIds = new Set((pmRows || []).map((r: any) => r.project_id));
+
+        // 2. Legacy: projects via team membership, but only for projects that
+        //    have NO project_members yet (backward compatibility)
+        const { data: tmRows } = await supabase
+          .from("team_members")
+          .select("team_id")
+          .eq("user_id", user.id);
+        const userTeamIds = (tmRows || []).map((r: any) => r.team_id);
+
+        if (userTeamIds.length > 0) {
+          const { data: ptRows } = await supabase
+            .from("project_teams")
+            .select("project_id")
+            .in("team_id", userTeamIds);
+          const teamProjectIds = (ptRows || []).map((r: any) => r.project_id);
+
+          if (teamProjectIds.length > 0) {
+            // Which of these projects already have explicit project_members?
+            const { data: existingPm } = await supabase
+              .from("project_members")
+              .select("project_id")
+              .in("project_id", teamProjectIds);
+            const managedProjects = new Set(
+              (existingPm || []).map((r: any) => r.project_id),
+            );
+            // Add only legacy projects (no project_members yet)
+            teamProjectIds.forEach((id) => {
+              if (!managedProjects.has(id)) pmIds.add(id);
+            });
+          }
+        }
+
+        accessibleProjectIds = pmIds;
+      }
+
+      // ── Fetch data ──
       const [projectsRes, teamsRes, projectTeamsRes] = await Promise.all([
         supabase
           .from("projects")
@@ -160,19 +207,21 @@ export default function Projects() {
       if (teamsRes.error) throw teamsRes.error;
       if (projectTeamsRes.error) throw projectTeamsRes.error;
 
-      setProjects(projectsRes.data || []);
+      const allProjects = projectsRes.data || [];
+      const visibleProjects = accessibleProjectIds
+        ? allProjects.filter((p) => accessibleProjectIds!.has(p.id))
+        : allProjects;
+
+      setProjects(visibleProjects);
       setTeams(teamsRes.data || []);
 
-      // Build project-teams mapping from the canonical project_teams table
+      // Build project-teams mapping
       const mapping: Record<string, string[]> = {};
       projectTeamsRes.data?.forEach((pt) => {
         if (pt.project_id && pt.team_id) {
-          if (!mapping[pt.project_id]) {
-            mapping[pt.project_id] = [];
-          }
-          if (!mapping[pt.project_id].includes(pt.team_id)) {
+          if (!mapping[pt.project_id]) mapping[pt.project_id] = [];
+          if (!mapping[pt.project_id].includes(pt.team_id))
             mapping[pt.project_id].push(pt.team_id);
-          }
         }
       });
       setProjectTeams(mapping);

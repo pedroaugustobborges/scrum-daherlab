@@ -17,6 +17,11 @@ import {
   ListItemText,
   LinearProgress,
   IconButton,
+  Avatar,
+  Switch,
+  Tooltip,
+  Divider,
+  alpha,
 } from "@mui/material";
 import {
   Assignment,
@@ -30,6 +35,7 @@ import {
   Close,
   Image as ImageIcon,
   Insights,
+  PersonAdd,
 } from "@mui/icons-material";
 import { OnHoldReasonField } from "@/components/ui";
 import toast from "react-hot-toast";
@@ -42,6 +48,25 @@ interface Team {
   id: string;
   name: string;
 }
+
+interface ProjectParticipant {
+  userId: string;
+  userName: string;
+  avatarUrl: string | null;
+  role: string;
+  included: boolean;
+  fromTeamId: string;
+  fromTeamName: string;
+}
+
+const roleOptions = [
+  { value: "product_owner", label: "Product Owner", color: "#6366f1" },
+  { value: "scrum_master",  label: "Scrum Master",  color: "#8b5cf6" },
+  { value: "developer",     label: "Developer",     color: "#10b981" },
+  { value: "stakeholder",   label: "Stakeholder",   color: "#6b7280" },
+];
+
+const ROLE_PRIORITY = ["product_owner", "scrum_master", "developer", "stakeholder"];
 
 interface CreateProjectModalProps {
   open: boolean;
@@ -86,6 +111,10 @@ export default function CreateProjectModal({
   const [uploadError, setUploadError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // Project participation
+  const [projectParticipants, setProjectParticipants] = useState<ProjectParticipant[]>([]);
+  const [participantsLoading, setParticipantsLoading] = useState(false);
+
   // Fetch teams when modal opens
   useEffect(() => {
     if (open) {
@@ -101,6 +130,61 @@ export default function CreateProjectModal({
       }
     };
   }, [imagePreview]);
+
+  // Re-load participants whenever the team selection or the fetched teams change
+  useEffect(() => {
+    if (selectedTeams.length === 0) {
+      setProjectParticipants([]);
+      return;
+    }
+
+    const loadParticipants = async () => {
+      setParticipantsLoading(true);
+      try {
+        const { data } = await supabase
+          .from("team_members")
+          .select("role, team_id, user_profile:profiles!user_id(id, full_name, avatar_url)")
+          .in("team_id", selectedTeams);
+
+        setProjectParticipants((prev) => {
+          const prevMap = new Map(prev.map((p) => [p.userId, p]));
+          const teamMap = new Map(teams.map((t) => [t.id, t.name]));
+          const newMap = new Map<string, ProjectParticipant>();
+
+          (data || []).forEach((tm: any) => {
+            const p = tm.user_profile;
+            if (!p?.id || newMap.has(p.id)) return;
+            const existing = prevMap.get(p.id);
+            newMap.set(p.id, {
+              userId: p.id,
+              userName: p.full_name || "Sem nome",
+              avatarUrl: p.avatar_url,
+              role: existing?.role || tm.role || "developer",
+              included: existing?.included ?? true,
+              fromTeamId: tm.team_id,
+              fromTeamName: teamMap.get(tm.team_id) || "Time",
+            });
+          });
+
+          return Array.from(newMap.values()).sort((a, b) => {
+            const pa = ROLE_PRIORITY.indexOf(a.role);
+            const pb = ROLE_PRIORITY.indexOf(b.role);
+            const sa = pa === -1 ? 99 : pa;
+            const sb = pb === -1 ? 99 : pb;
+            if (sa !== sb) return sa - sb;
+            return a.userName.localeCompare(b.userName);
+          });
+        });
+      } catch (err) {
+        console.error("Error loading team members for participation:", err);
+        toast.error("Erro ao carregar membros dos times");
+      } finally {
+        setParticipantsLoading(false);
+      }
+    };
+
+    loadParticipants();
+  }, [selectedTeams, teams]);
 
   const fetchTeams = async () => {
     setTeamsLoading(true);
@@ -261,6 +345,25 @@ export default function CreateProjectModal({
     }
   };
 
+  const toggleParticipant = (userId: string) => {
+    setProjectParticipants((prev) =>
+      prev.map((p) => (p.userId === userId ? { ...p, included: !p.included } : p))
+    );
+  };
+
+  const updateParticipantRole = (userId: string, role: string) => {
+    setProjectParticipants((prev) =>
+      prev.map((p) => (p.userId === userId ? { ...p, role } : p))
+    );
+  };
+
+  const toggleAllParticipants = (included: boolean) => {
+    setProjectParticipants((prev) => prev.map((p) => ({ ...p, included })));
+  };
+
+  const getRoleConfig = (role: string) =>
+    roleOptions.find((r) => r.value === role) ?? roleOptions[2];
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -343,6 +446,22 @@ export default function CreateProjectModal({
         }
       }
 
+      // Insert project-level participation records
+      const includedParticipants = projectParticipants.filter((p) => p.included);
+      if (includedParticipants.length > 0 && projectData?.id) {
+        const membersToInsert = includedParticipants.map((p) => ({
+          project_id: projectData.id,
+          user_id: p.userId,
+          role: p.role,
+        }));
+        const { error: membersError } = await supabase
+          .from("project_members")
+          .insert(membersToInsert);
+        if (membersError) {
+          console.error("Error saving project members:", membersError);
+        }
+      }
+
       // Ada notifications — fire-and-forget
       notifyProjectTeamMembers({
         teamIds: selectedTeams,
@@ -382,6 +501,7 @@ export default function CreateProjectModal({
       on_hold_reason: "",
     });
     setSelectedTeams([]);
+    setProjectParticipants([]);
     handleRemoveImage();
   };
 
@@ -936,6 +1056,350 @@ export default function CreateProjectModal({
               {selectedTeams.length === 0
                 ? "É necessário selecionar pelo menos um time para criar o projeto."
                 : "Somente membros destes times terão acesso ao projeto."}
+            </Typography>
+          </Box>
+
+          {/* ───────────────────────────────────────────────────
+              Participação no Projeto
+          ─────────────────────────────────────────────────── */}
+          <Box>
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1.5 }}>
+              <PersonAdd sx={{ color: "#6366f1", fontSize: 20 }} />
+              <Typography variant="body2" fontWeight={600} color="text.secondary">
+                Participação no Projeto
+              </Typography>
+              <Chip
+                label="Opcional"
+                size="small"
+                sx={{
+                  height: 20,
+                  fontSize: "0.65rem",
+                  bgcolor: "rgba(107, 114, 128, 0.1)",
+                  color: "#6b7280",
+                }}
+              />
+            </Box>
+
+            {selectedTeams.length === 0 ? (
+              /* Placeholder when no teams are selected */
+              <Box
+                sx={{
+                  border: "1.5px dashed rgba(99,102,241,0.2)",
+                  borderRadius: 2.5,
+                  py: 3,
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  gap: 0.5,
+                  bgcolor: "rgba(99,102,241,0.015)",
+                }}
+              >
+                <Groups sx={{ fontSize: 32, color: "rgba(99,102,241,0.3)" }} />
+                <Typography variant="body2" color="text.disabled" fontWeight={500}>
+                  Selecione os times acima
+                </Typography>
+                <Typography variant="caption" color="text.disabled">
+                  Os membros aparecerão aqui para você configurar a participação
+                </Typography>
+              </Box>
+            ) : participantsLoading ? (
+              /* Loading skeletons */
+              <Box
+                sx={{
+                  border: "1.5px solid rgba(99,102,241,0.15)",
+                  borderRadius: 2.5,
+                  overflow: "hidden",
+                }}
+              >
+                {[...Array(3)].map((_, i) => (
+                  <Box
+                    key={i}
+                    sx={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 1.5,
+                      px: 2,
+                      py: 1.5,
+                      borderBottom: i < 2 ? "1px solid rgba(0,0,0,0.05)" : "none",
+                    }}
+                  >
+                    <Box
+                      sx={{
+                        width: 36,
+                        height: 36,
+                        borderRadius: "50%",
+                        bgcolor: "rgba(99,102,241,0.08)",
+                        flexShrink: 0,
+                      }}
+                    />
+                    <Box sx={{ flex: 1 }}>
+                      <Box
+                        sx={{
+                          height: 12,
+                          width: "40%",
+                          borderRadius: 1,
+                          bgcolor: "rgba(0,0,0,0.07)",
+                          mb: 0.75,
+                        }}
+                      />
+                      <Box
+                        sx={{
+                          height: 10,
+                          width: "25%",
+                          borderRadius: 1,
+                          bgcolor: "rgba(0,0,0,0.05)",
+                        }}
+                      />
+                    </Box>
+                    <Box
+                      sx={{
+                        width: 130,
+                        height: 32,
+                        borderRadius: 1,
+                        bgcolor: "rgba(0,0,0,0.05)",
+                      }}
+                    />
+                    <Box
+                      sx={{
+                        width: 40,
+                        height: 22,
+                        borderRadius: 10,
+                        bgcolor: "rgba(0,0,0,0.05)",
+                      }}
+                    />
+                  </Box>
+                ))}
+              </Box>
+            ) : projectParticipants.length === 0 ? (
+              /* No members found in the selected teams */
+              <Box
+                sx={{
+                  border: "1.5px dashed rgba(99,102,241,0.2)",
+                  borderRadius: 2.5,
+                  py: 3,
+                  textAlign: "center",
+                  bgcolor: "rgba(99,102,241,0.015)",
+                }}
+              >
+                <Typography variant="body2" color="text.disabled">
+                  Nenhum membro encontrado nos times selecionados
+                </Typography>
+              </Box>
+            ) : (
+              /* Participant list */
+              <Box
+                sx={{
+                  border: "1.5px solid rgba(99,102,241,0.18)",
+                  borderRadius: 2.5,
+                  overflow: "hidden",
+                }}
+              >
+                {/* Sticky header row */}
+                <Box
+                  sx={{
+                    px: 2,
+                    py: 1,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    bgcolor: "rgba(99,102,241,0.04)",
+                    borderBottom: "1px solid rgba(99,102,241,0.1)",
+                  }}
+                >
+                  <Typography variant="caption" fontWeight={600} color="text.secondary">
+                    {projectParticipants.filter((p) => p.included).length} de{" "}
+                    {projectParticipants.length} participantes selecionados
+                  </Typography>
+                  <Box sx={{ display: "flex", gap: 1 }}>
+                    <Typography
+                      variant="caption"
+                      fontWeight={600}
+                      sx={{
+                        color: "#6366f1",
+                        cursor: "pointer",
+                        "&:hover": { textDecoration: "underline" },
+                      }}
+                      onClick={() => toggleAllParticipants(true)}
+                    >
+                      Marcar todos
+                    </Typography>
+                    <Typography variant="caption" color="text.disabled">·</Typography>
+                    <Typography
+                      variant="caption"
+                      fontWeight={600}
+                      sx={{
+                        color: "#6b7280",
+                        cursor: "pointer",
+                        "&:hover": { textDecoration: "underline" },
+                      }}
+                      onClick={() => toggleAllParticipants(false)}
+                    >
+                      Desmarcar todos
+                    </Typography>
+                  </Box>
+                </Box>
+
+                {/* Scrollable member list */}
+                <Box sx={{ maxHeight: 320, overflowY: "auto" }}>
+                  {projectParticipants.map((participant, index) => {
+                    const rc = getRoleConfig(participant.role);
+                    return (
+                      <Box key={participant.userId}>
+                        <Box
+                          sx={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: 1.5,
+                            px: 2,
+                            py: 1.25,
+                            transition: "background 0.15s ease, opacity 0.2s ease",
+                            opacity: participant.included ? 1 : 0.45,
+                            bgcolor: participant.included
+                              ? "transparent"
+                              : "rgba(0,0,0,0.015)",
+                            "&:hover": {
+                              bgcolor: participant.included
+                                ? alpha(rc.color, 0.04)
+                                : "rgba(0,0,0,0.02)",
+                            },
+                          }}
+                        >
+                          {/* Avatar */}
+                          <Avatar
+                            src={participant.avatarUrl ?? undefined}
+                            alt={participant.userName}
+                            sx={{
+                              width: 36,
+                              height: 36,
+                              bgcolor: rc.color,
+                              fontSize: "0.85rem",
+                              fontWeight: 700,
+                              border: `2px solid ${alpha(rc.color, 0.25)}`,
+                              flexShrink: 0,
+                            }}
+                          >
+                            {participant.userName.charAt(0).toUpperCase()}
+                          </Avatar>
+
+                          {/* Name + team */}
+                          <Box sx={{ flex: 1, minWidth: 0 }}>
+                            <Typography
+                              variant="body2"
+                              fontWeight={600}
+                              noWrap
+                              sx={{ lineHeight: 1.3 }}
+                            >
+                              {participant.userName}
+                            </Typography>
+                            <Chip
+                              label={participant.fromTeamName}
+                              size="small"
+                              icon={<Groups sx={{ fontSize: "10px !important" }} />}
+                              sx={{
+                                mt: 0.4,
+                                height: 16,
+                                fontSize: "0.6rem",
+                                fontWeight: 600,
+                                bgcolor: "rgba(99,102,241,0.08)",
+                                color: "#6366f1",
+                                "& .MuiChip-label": { px: 0.75 },
+                                "& .MuiChip-icon": { ml: 0.5 },
+                              }}
+                            />
+                          </Box>
+
+                          {/* Role selector */}
+                          <Tooltip
+                            title={participant.included ? "Função neste projeto" : "Ative para definir a função"}
+                            placement="top"
+                          >
+                            <TextField
+                              select
+                              size="small"
+                              value={participant.role}
+                              onChange={(e) =>
+                                updateParticipantRole(participant.userId, e.target.value)
+                              }
+                              disabled={!participant.included}
+                              sx={{
+                                minWidth: 136,
+                                flexShrink: 0,
+                                "& .MuiSelect-select": {
+                                  py: "6px",
+                                  display: "flex",
+                                  alignItems: "center",
+                                  gap: 0.75,
+                                },
+                                "& .MuiOutlinedInput-notchedOutline": {
+                                  borderColor: participant.included
+                                    ? alpha(rc.color, 0.35)
+                                    : "rgba(0,0,0,0.1)",
+                                },
+                                "&:hover .MuiOutlinedInput-notchedOutline": {
+                                  borderColor: rc.color,
+                                },
+                              }}
+                            >
+                              {roleOptions.map((opt) => (
+                                <MenuItem key={opt.value} value={opt.value}>
+                                  <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                                    <Box
+                                      sx={{
+                                        width: 8,
+                                        height: 8,
+                                        borderRadius: "50%",
+                                        bgcolor: opt.color,
+                                        flexShrink: 0,
+                                      }}
+                                    />
+                                    <Typography variant="body2" fontSize="0.8rem">
+                                      {opt.label}
+                                    </Typography>
+                                  </Box>
+                                </MenuItem>
+                              ))}
+                            </TextField>
+                          </Tooltip>
+
+                          {/* Include / exclude toggle */}
+                          <Tooltip
+                            title={
+                              participant.included
+                                ? "Clique para excluir do projeto"
+                                : "Clique para incluir no projeto"
+                            }
+                            placement="top"
+                          >
+                            <Switch
+                              checked={participant.included}
+                              onChange={() => toggleParticipant(participant.userId)}
+                              size="small"
+                              sx={{
+                                flexShrink: 0,
+                                "& .MuiSwitch-switchBase.Mui-checked": {
+                                  color: "#6366f1",
+                                },
+                                "& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track": {
+                                  bgcolor: "#6366f1",
+                                },
+                              }}
+                            />
+                          </Tooltip>
+                        </Box>
+
+                        {index < projectParticipants.length - 1 && (
+                          <Divider sx={{ borderColor: "rgba(0,0,0,0.05)" }} />
+                        )}
+                      </Box>
+                    );
+                  })}
+                </Box>
+              </Box>
+            )}
+
+            <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1 }}>
+              Defina quais membros dos times selecionados participarão deste projeto e qual será
+              sua função — a mesma pessoa pode ter funções diferentes em cada projeto.
             </Typography>
           </Box>
 

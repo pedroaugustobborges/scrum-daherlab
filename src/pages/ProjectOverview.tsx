@@ -12,6 +12,7 @@ import {
   Skeleton,
   Dialog,
   Tooltip,
+  IconButton,
 } from "@mui/material";
 import {
   Assignment,
@@ -23,9 +24,11 @@ import {
   Speed,
   Timeline,
   Person,
+  PersonRemove,
 } from "@mui/icons-material";
 import { useProjectContext } from "./ProjectDetail";
 import { supabase } from "@/lib/supabase";
+import toast from "react-hot-toast";
 
 interface ProjectMember {
   id: string;
@@ -36,13 +39,14 @@ interface ProjectMember {
 
 const ROLE_CONFIG: Record<string, { label: string; color: string }> = {
   product_owner: { label: "Product Owner", color: "#6366f1" },
-  scrum_master: { label: "Scrum Master", color: "#8b5cf6" },
-  developer: { label: "Desenvolvedor", color: "#10b981" },
-  member: { label: "Membro", color: "#6b7280" },
+  scrum_master:  { label: "Scrum Master",  color: "#8b5cf6" },
+  developer:     { label: "Desenvolvedor", color: "#10b981" },
+  stakeholder:   { label: "Stakeholder",   color: "#6b7280" },
+  member:        { label: "Membro",        color: "#6b7280" }, // legacy fallback
 };
 
 // Role priority for deduplication (lower index = higher priority kept)
-const ROLE_PRIORITY = ["product_owner", "scrum_master", "developer", "member"];
+const ROLE_PRIORITY = ["product_owner", "scrum_master", "developer", "stakeholder", "member"];
 
 export default function ProjectOverview() {
   const { project, config } = useProjectContext();
@@ -67,6 +71,7 @@ export default function ProjectOverview() {
 
   const [members, setMembers] = useState<ProjectMember[]>([]);
   const [membersLoading, setMembersLoading] = useState(false);
+  const [usesProjectMembers, setUsesProjectMembers] = useState(false);
   const [memberTaskCounts, setMemberTaskCounts] = useState<
     Record<string, number>
   >({});
@@ -96,6 +101,38 @@ export default function ProjectOverview() {
     const fetchMembers = async () => {
       setMembersLoading(true);
       try {
+        // ── 1. Try project_members (project-level participation) ──
+        const { data: pmData } = await supabase
+          .from("project_members")
+          .select("role, user_profile:profiles!user_id(id, full_name, avatar_url)")
+          .eq("project_id", project.id);
+
+        if (pmData && pmData.length > 0) {
+          // Use explicit project-level participation list
+          const sorted = (pmData as any[])
+            .filter((pm) => pm.user_profile?.id)
+            .map((pm) => ({
+              id: pm.user_profile.id,
+              full_name: pm.user_profile.full_name,
+              avatar_url: pm.user_profile.avatar_url,
+              role: pm.role,
+            }))
+            .sort((a, b) => {
+              const pa = ROLE_PRIORITY.indexOf(a.role);
+              const pb = ROLE_PRIORITY.indexOf(b.role);
+              const sa = pa === -1 ? 99 : pa;
+              const sb = pb === -1 ? 99 : pb;
+              if (sa !== sb) return sa - sb;
+              return a.full_name.localeCompare(b.full_name);
+            });
+          setMembers(sorted);
+          setUsesProjectMembers(true);
+          return;
+        }
+
+        // ── 2. Legacy fallback: derive from team membership ──
+        setUsesProjectMembers(false);
+
         const { data: projectTeams } = await supabase
           .from("project_teams")
           .select("team_id")
@@ -109,12 +146,9 @@ export default function ProjectOverview() {
 
         const { data: teamMembersData } = await supabase
           .from("team_members")
-          .select(
-            "role, user_profile:profiles!user_id(id, full_name, avatar_url)",
-          )
+          .select("role, user_profile:profiles!user_id(id, full_name, avatar_url)")
           .in("team_id", teamIds);
 
-        // Deduplicate: keep the highest-priority role when a user appears in multiple teams
         const unique = new Map<string, ProjectMember>();
         (teamMembersData || []).forEach((tm: any) => {
           const p = tm.user_profile;
@@ -128,13 +162,9 @@ export default function ProjectOverview() {
               role: tm.role,
             });
           } else {
-            // Upgrade role if the new one has higher priority
-            const existingPriority = ROLE_PRIORITY.indexOf(existing.role);
-            const newPriority = ROLE_PRIORITY.indexOf(tm.role);
-            if (
-              newPriority !== -1 &&
-              (existingPriority === -1 || newPriority < existingPriority)
-            ) {
+            const ep = ROLE_PRIORITY.indexOf(existing.role);
+            const np = ROLE_PRIORITY.indexOf(tm.role);
+            if (np !== -1 && (ep === -1 || np < ep)) {
               unique.set(p.id, { ...existing, role: tm.role });
             }
           }
@@ -212,6 +242,42 @@ export default function ProjectOverview() {
   const methodology = config
     ? methodologyInfo[config.methodology]
     : methodologyInfo.agile;
+
+  const handleRemoveMember = async (memberId: string) => {
+    if (!project?.id) return;
+    const targetMember = members.find((m) => m.id === memberId);
+    try {
+      if (!usesProjectMembers) {
+        // ── Lazy migration: initialise project_members from current team snapshot
+        // then exclude the removed member ──
+        const toInsert = members
+          .filter((m) => m.id !== memberId)
+          .map((m) => ({ project_id: project.id, user_id: m.id, role: m.role }));
+
+        if (toInsert.length > 0) {
+          const { error } = await supabase.from("project_members").insert(toInsert);
+          if (error) throw error;
+        }
+        setUsesProjectMembers(true);
+      } else {
+        // Already using project_members — just delete the row
+        const { error } = await supabase
+          .from("project_members")
+          .delete()
+          .eq("project_id", project.id)
+          .eq("user_id", memberId);
+        if (error) throw error;
+      }
+
+      setMembers((prev) => prev.filter((m) => m.id !== memberId));
+      toast.success(
+        `${targetMember?.full_name ?? "Membro"} removido do projeto`,
+      );
+    } catch (err) {
+      console.error("Error removing project member:", err);
+      toast.error("Erro ao remover membro do projeto");
+    }
+  };
 
   const getMedal = (count: number) => {
     if (count >= 30)
@@ -622,6 +688,7 @@ export default function ProjectOverview() {
                     <Box
                       key={member.id}
                       sx={{
+                        position: "relative",
                         display: "flex",
                         alignItems: "center",
                         gap: 1.5,
@@ -633,14 +700,51 @@ export default function ProjectOverview() {
                         bgcolor: alpha(role.color, 0.05),
                         cursor: "default",
                         transition: "all 0.22s ease",
+                        // Remove button is hidden by default, shown on hover
+                        "& .member-remove-btn": {
+                          opacity: 0,
+                          transform: "scale(0.7)",
+                          transition: "opacity 0.18s ease, transform 0.18s ease",
+                        },
                         "&:hover": {
                           borderColor: alpha(role.color, 0.45),
                           bgcolor: alpha(role.color, 0.09),
                           transform: "translateY(-3px)",
                           boxShadow: `0 8px 20px ${alpha(role.color, 0.15)}`,
+                          "& .member-remove-btn": {
+                            opacity: 1,
+                            transform: "scale(1)",
+                          },
                         },
                       }}
                     >
+                      {/* ── Remove button (top-right, hover-reveal) ── */}
+                      <Tooltip title="Remover do projeto" placement="top">
+                        <IconButton
+                          className="member-remove-btn"
+                          size="small"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleRemoveMember(member.id);
+                          }}
+                          sx={{
+                            position: "absolute",
+                            top: 5,
+                            right: 5,
+                            width: 22,
+                            height: 22,
+                            bgcolor: "rgba(239,68,68,0.1)",
+                            color: "#ef4444",
+                            "&:hover": {
+                              bgcolor: "rgba(239,68,68,0.22)",
+                              transform: "scale(1.15)",
+                            },
+                          }}
+                        >
+                          <PersonRemove sx={{ fontSize: 11 }} />
+                        </IconButton>
+                      </Tooltip>
+
                       <Box sx={{ position: "relative", flexShrink: 0 }}>
                         <Avatar
                           src={member.avatar_url ?? undefined}
@@ -691,6 +795,7 @@ export default function ProjectOverview() {
                           );
                         })()}
                       </Box>
+
                       <Box>
                         <Typography
                           variant="body2"

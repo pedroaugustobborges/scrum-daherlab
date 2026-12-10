@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import {
   TextField,
   Button,
@@ -15,6 +15,11 @@ import {
   Typography,
   Checkbox,
   ListItemText,
+  Avatar,
+  Switch,
+  Tooltip,
+  Divider,
+  alpha,
 } from "@mui/material";
 import {
   Assignment,
@@ -24,6 +29,7 @@ import {
   Save,
   Groups,
   Insights,
+  PersonAdd,
 } from "@mui/icons-material";
 import { OnHoldReasonField } from "@/components/ui";
 import toast from "react-hot-toast";
@@ -37,6 +43,23 @@ import {
 interface Team {
   id: string;
   name: string;
+}
+
+interface TeamMemberRow {
+  teamId: string;
+  userId: string;
+  role: string;
+  fullName: string;
+  avatarUrl: string | null;
+}
+
+interface DisplayParticipant {
+  userId: string;
+  userName: string;
+  avatarUrl: string | null;
+  role: string;
+  included: boolean;
+  fromTeamName: string;
 }
 
 interface EditProjectModalProps {
@@ -62,6 +85,16 @@ const statusOptions = [
   { value: "archived", label: "Arquivado", color: "#6b7280" },
 ];
 
+const roleOptions = [
+  { value: "responsavel",   label: "Responsável",   color: "#f59e0b" },
+  { value: "product_owner", label: "Product Owner", color: "#6366f1" },
+  { value: "scrum_master",  label: "Scrum Master",  color: "#8b5cf6" },
+  { value: "developer",     label: "Developer",     color: "#10b981" },
+  { value: "stakeholder",   label: "Stakeholder",   color: "#6b7280" },
+];
+
+const ROLE_PRIORITY = ["responsavel", "product_owner", "scrum_master", "developer", "stakeholder", "member"];
+
 export default function EditProjectModal({
   open,
   onClose,
@@ -83,6 +116,17 @@ export default function EditProjectModal({
     on_hold_reason: "",
   });
 
+  // All team member rows — loaded eagerly once on open
+  const [allTeamMembers, setAllTeamMembers] = useState<TeamMemberRow[]>([]);
+  // userId → role from the existing project_members rows
+  const [existingMembersMap, setExistingMembersMap] = useState<Map<string, string>>(new Map());
+  // Extra participants who are in project_members but NOT in any selected team
+  const [extraParticipants, setExtraParticipants] = useState<TeamMemberRow[]>([]);
+  // Per-user overrides set during this edit session
+  const [participantOverrides, setParticipantOverrides] = useState<
+    Record<string, { role?: string; included?: boolean }>
+  >({});
+
   useEffect(() => {
     if (open && project) {
       setFormData({
@@ -94,45 +138,182 @@ export default function EditProjectModal({
         strategic_planning: project.strategic_planning ?? false,
         on_hold_reason: project.on_hold_reason || "",
       });
-      fetchTeams();
-      fetchProjectTeams();
+      setParticipantOverrides({});
+      setExtraParticipants([]);
+      fetchAll();
     }
   }, [open, project]);
 
-  const fetchTeams = async () => {
+  const fetchAll = async () => {
     setTeamsLoading(true);
     try {
-      const { data, error } = await supabase
+      // ── 1. All teams ──
+      const { data: allTeams, error: teamsError } = await supabase
         .from("teams")
         .select("id, name")
         .order("name");
+      if (teamsError) throw teamsError;
+      const resolvedTeams: Team[] = allTeams || [];
+      setTeams(resolvedTeams);
 
-      if (error) throw error;
-      setTeams(data || []);
+      // ── 2. Current project teams ──
+      const { data: ptData } = await supabase
+        .from("project_teams")
+        .select("team_id")
+        .eq("project_id", project.id);
+      const currentTeamIds = (ptData || []).map((r: any) => r.team_id);
+      setSelectedTeams(currentTeamIds);
+      setInitialTeams(currentTeamIds);
+
+      // ── 3. Eagerly load all team member rows + profiles ──
+      const teamIds = resolvedTeams.map((t) => t.id);
+      let memberRows: any[] = [];
+      if (teamIds.length > 0) {
+        const { data: mRows, error: mErr } = await supabase
+          .from("team_members")
+          .select("team_id, user_id, role")
+          .in("team_id", teamIds);
+        if (mErr) throw mErr;
+        memberRows = mRows || [];
+      }
+
+      const uniqueUserIds = [...new Set(memberRows.map((r: any) => r.user_id))];
+      const profileMap = new Map<string, any>();
+      if (uniqueUserIds.length > 0) {
+        const { data: profileRows, error: pErr } = await supabase
+          .from("profiles")
+          .select("id, full_name, avatar_url")
+          .in("id", uniqueUserIds);
+        if (pErr) throw pErr;
+        (profileRows || []).forEach((p: any) => profileMap.set(p.id, p));
+      }
+
+      const resolvedTeamMembers: TeamMemberRow[] = memberRows.map((r: any) => {
+        const p = profileMap.get(r.user_id) ?? {};
+        return {
+          teamId: r.team_id,
+          userId: r.user_id,
+          role: r.role ?? "developer",
+          fullName: p.full_name ?? "Sem nome",
+          avatarUrl: p.avatar_url ?? null,
+        };
+      });
+      setAllTeamMembers(resolvedTeamMembers);
+
+      // ── 4. Load existing project_members ──
+      const { data: pmData } = await supabase
+        .from("project_members")
+        .select("user_id, role")
+        .eq("project_id", project.id);
+
+      const pmRows = pmData || [];
+      const pmMap = new Map<string, string>(pmRows.map((r: any) => [r.user_id, r.role]));
+      setExistingMembersMap(pmMap);
+
+      // ── 5. Build extraParticipants: project_members NOT in any team ──
+      const teamMemberUserIds = new Set(resolvedTeamMembers.map((r) => r.userId));
+      const extraUserIds = [...pmMap.keys()].filter((uid) => !teamMemberUserIds.has(uid));
+      if (extraUserIds.length > 0) {
+        const { data: extraProfiles } = await supabase
+          .from("profiles")
+          .select("id, full_name, avatar_url")
+          .in("id", extraUserIds);
+        const extras: TeamMemberRow[] = (extraProfiles || []).map((p: any) => ({
+          teamId: "",
+          userId: p.id,
+          role: pmMap.get(p.id) ?? "developer",
+          fullName: p.full_name ?? "Sem nome",
+          avatarUrl: p.avatar_url ?? null,
+        }));
+        setExtraParticipants(extras);
+      }
     } catch (error) {
-      console.error("Error fetching teams:", error);
-      toast.error("Erro ao carregar times");
+      console.error("Error loading edit modal data:", error);
+      toast.error("Erro ao carregar dados do projeto");
     } finally {
       setTeamsLoading(false);
     }
   };
 
-  const fetchProjectTeams = async () => {
-    try {
-      const { data, error } = await supabase
-        .from("project_teams")
-        .select("team_id")
-        .eq("project_id", project.id);
+  // ── Synchronous derivation — no async, no race conditions ──
+  const displayParticipants = useMemo<DisplayParticipant[]>(() => {
+    const teamSet = new Set(selectedTeams);
+    const teamNameMap = new Map(teams.map((t) => [t.id, t.name]));
+    const seen = new Set<string>();
+    const items: DisplayParticipant[] = [];
 
-      if (error) throw error;
+    const push = (userId: string, userName: string, avatarUrl: string | null, defaultRole: string, fromTeamName: string) => {
+      if (seen.has(userId)) return;
+      seen.add(userId);
+      const ov = participantOverrides[userId] ?? {};
+      const wasInProject = existingMembersMap.has(userId);
+      items.push({
+        userId,
+        userName,
+        avatarUrl,
+        role: ov.role ?? (wasInProject ? existingMembersMap.get(userId)! : defaultRole),
+        included: ov.included ?? wasInProject,
+        fromTeamName,
+      });
+    };
 
-      const teamIds = (data || []).map((pt) => pt.team_id);
-      setSelectedTeams(teamIds);
-      setInitialTeams(teamIds);
-    } catch (error) {
-      console.error("Error fetching project teams:", error);
-    }
+    // Team members from selected teams
+    allTeamMembers
+      .filter((tm) => teamSet.has(tm.teamId))
+      .forEach((tm) =>
+        push(tm.userId, tm.fullName, tm.avatarUrl, tm.role, teamNameMap.get(tm.teamId) ?? "Time")
+      );
+
+    // Extra participants (in project_members but not in any team)
+    extraParticipants.forEach((ep) =>
+      push(ep.userId, ep.fullName, ep.avatarUrl, ep.role, "Externo")
+    );
+
+    return items.sort((a, b) => {
+      const pa = ROLE_PRIORITY.indexOf(a.role);
+      const pb = ROLE_PRIORITY.indexOf(b.role);
+      const sa = pa === -1 ? 99 : pa;
+      const sb = pb === -1 ? 99 : pb;
+      if (sa !== sb) return sa - sb;
+      return a.userName.localeCompare(b.userName);
+    });
+  }, [selectedTeams, allTeamMembers, teams, participantOverrides, existingMembersMap, extraParticipants]);
+
+  const toggleParticipant = (userId: string) => {
+    setParticipantOverrides((prev) => {
+      const cur = prev[userId] ?? {};
+      return { ...prev, [userId]: { ...cur, included: !(cur.included ?? existingMembersMap.has(userId)) } };
+    });
   };
+
+  const updateRole = (userId: string, role: string) => {
+    setParticipantOverrides((prev) => {
+      const next = { ...prev };
+      // Enforce one Responsável per project
+      if (role === "responsavel") {
+        displayParticipants.forEach((p) => {
+          if (p.userId !== userId && (next[p.userId]?.role ?? p.role) === "responsavel") {
+            next[p.userId] = { ...(next[p.userId] ?? {}), role: "developer" };
+          }
+        });
+      }
+      next[userId] = { ...(next[userId] ?? {}), role };
+      return next;
+    });
+  };
+
+  const toggleAll = (included: boolean) => {
+    const updates: Record<string, { role?: string; included: boolean }> = {};
+    displayParticipants.forEach((p) => {
+      updates[p.userId] = { ...(participantOverrides[p.userId] ?? {}), included };
+    });
+    setParticipantOverrides((prev) => ({ ...prev, ...updates }));
+  };
+
+  const getRoleConfig = (role: string) =>
+    roleOptions.find((r) => r.value === role) ?? roleOptions[3];
+
+  const includedCount = displayParticipants.filter((p) => p.included).length;
 
   const handleChange = (field: string, value: string) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
@@ -157,10 +338,10 @@ export default function EditProjectModal({
     }
 
     setLoading(true);
-
     const previousStatus = project.status;
 
     try {
+      // 1. Update project fields
       const { error } = await supabase
         .from("projects")
         .update({
@@ -179,38 +360,39 @@ export default function EditProjectModal({
 
       if (error) throw error;
 
-      // Handle team changes
-      const teamsToAdd = selectedTeams.filter(
-        (id) => !initialTeams.includes(id),
-      );
-      const teamsToRemove = initialTeams.filter(
-        (id) => !selectedTeams.includes(id),
-      );
+      // 2. Handle team changes
+      const teamsToAdd = selectedTeams.filter((id) => !initialTeams.includes(id));
+      const teamsToRemove = initialTeams.filter((id) => !selectedTeams.includes(id));
 
       if (teamsToRemove.length > 0) {
-        const { error: removeError } = await supabase
+        await supabase
           .from("project_teams")
           .delete()
           .eq("project_id", project.id)
           .in("team_id", teamsToRemove);
-
-        if (removeError) console.error("Error removing teams:", removeError);
       }
 
       if (teamsToAdd.length > 0) {
-        const projectTeamsData = teamsToAdd.map((teamId) => ({
-          project_id: project.id,
-          team_id: teamId,
-        }));
-
-        const { error: addError } = await supabase
+        await supabase
           .from("project_teams")
-          .insert(projectTeamsData);
-
-        if (addError) console.error("Error adding teams:", addError);
+          .insert(teamsToAdd.map((teamId) => ({ project_id: project.id, team_id: teamId })));
       }
 
-      // Ada notifications — fire-and-forget after UI closes
+      // 3. Replace project_members with current participant selection
+      await supabase.from("project_members").delete().eq("project_id", project.id);
+
+      const includedParticipants = displayParticipants.filter((p) => p.included);
+      if (includedParticipants.length > 0) {
+        await supabase.from("project_members").insert(
+          includedParticipants.map((p) => ({
+            project_id: project.id,
+            user_id: p.userId,
+            role: p.role,
+          }))
+        );
+      }
+
+      // 4. Ada notifications
       if (previousStatus !== "on-hold" && formData.status === "on-hold") {
         notifyProjectOnHold({
           projectId: project.id,
@@ -239,6 +421,7 @@ export default function EditProjectModal({
     <Modal open={open} onClose={onClose} title="Editar Projeto" maxWidth="md">
       <form onSubmit={handleSubmit}>
         <Stack spacing={3}>
+          {/* Project Name */}
           <TextField
             fullWidth
             label="Nome do Projeto"
@@ -261,6 +444,7 @@ export default function EditProjectModal({
             }}
           />
 
+          {/* Description */}
           <TextField
             fullWidth
             label="Descrição"
@@ -283,15 +467,9 @@ export default function EditProjectModal({
 
           {/* Planejamento Estratégico */}
           <Box>
-            <Box
-              sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1.5 }}
-            >
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1.5 }}>
               <Insights sx={{ color: "#6366f1", fontSize: 20 }} />
-              <Typography
-                variant="body2"
-                fontWeight={600}
-                color="text.secondary"
-              >
+              <Typography variant="body2" fontWeight={600} color="text.secondary">
                 Planejamento Estratégico
               </Typography>
               <Chip
@@ -305,11 +483,7 @@ export default function EditProjectModal({
                 }}
               />
             </Box>
-            <Typography
-              variant="caption"
-              color="text.secondary"
-              sx={{ display: "block", mb: 1.5 }}
-            >
+            <Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 1.5 }}>
               Este projeto pertence ao Planejamento Estratégico da organização?
             </Typography>
             <Box sx={{ display: "flex", gap: 1.5 }}>
@@ -338,10 +512,7 @@ export default function EditProjectModal({
                   <Box
                     key={String(opt.value)}
                     onClick={() =>
-                      setFormData((prev) => ({
-                        ...prev,
-                        strategic_planning: opt.value,
-                      }))
+                      setFormData((prev) => ({ ...prev, strategic_planning: opt.value }))
                     }
                     sx={{
                       flex: 1,
@@ -356,10 +527,7 @@ export default function EditProjectModal({
                       gap: 1,
                       cursor: "pointer",
                       transition: "all 0.18s ease",
-                      "&:hover": {
-                        borderColor: opt.borderActive,
-                        background: opt.bgActive,
-                      },
+                      "&:hover": { borderColor: opt.borderActive, background: opt.bgActive },
                     }}
                   >
                     <Box
@@ -375,10 +543,7 @@ export default function EditProjectModal({
                     />
                     <Typography
                       variant="body2"
-                      sx={{
-                        fontWeight: isSelected ? 700 : 500,
-                        color: isSelected ? opt.color : "text.secondary",
-                      }}
+                      sx={{ fontWeight: isSelected ? 700 : 500, color: isSelected ? opt.color : "text.secondary" }}
                     >
                       {opt.label}
                     </Typography>
@@ -408,12 +573,7 @@ export default function EditProjectModal({
                 <MenuItem key={option.value} value={option.value}>
                   <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
                     <Box
-                      sx={{
-                        width: 12,
-                        height: 12,
-                        borderRadius: "50%",
-                        backgroundColor: option.color,
-                      }}
+                      sx={{ width: 12, height: 12, borderRadius: "50%", backgroundColor: option.color }}
                     />
                     {option.label}
                   </Box>
@@ -428,25 +588,16 @@ export default function EditProjectModal({
             />
           </Box>
 
-          {/* Team Selection */}
+          {/* Times Responsáveis */}
           <Box>
             <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1 }}>
               <Groups sx={{ color: "#6366f1", fontSize: 20 }} />
-              <Typography
-                variant="body2"
-                fontWeight={600}
-                color="text.secondary"
-              >
+              <Typography variant="body2" fontWeight={600} color="text.secondary">
                 Times Responsáveis
               </Typography>
             </Box>
             <FormControl fullWidth>
-              <InputLabel
-                id="teams-select-label"
-                sx={{
-                  "&.Mui-focused": { color: "#6366f1" },
-                }}
-              >
+              <InputLabel id="teams-select-label" sx={{ "&.Mui-focused": { color: "#6366f1" } }}>
                 Selecione os times
               </InputLabel>
               <Select
@@ -465,11 +616,7 @@ export default function EditProjectModal({
                           key={value}
                           label={team?.name || value}
                           size="small"
-                          onDelete={() => {
-                            setSelectedTeams((prev) =>
-                              prev.filter((id) => id !== value),
-                            );
-                          }}
+                          onDelete={() => setSelectedTeams((prev) => prev.filter((id) => id !== value))}
                           onMouseDown={(e) => e.stopPropagation()}
                           sx={{
                             bgcolor: "rgba(99, 102, 241, 0.1)",
@@ -488,12 +635,8 @@ export default function EditProjectModal({
                 MenuProps={{ PaperProps: { sx: { maxHeight: 300 } } }}
                 sx={{
                   borderRadius: 2,
-                  "&:hover .MuiOutlinedInput-notchedOutline": {
-                    borderColor: "#6366f1",
-                  },
-                  "&.Mui-focused .MuiOutlinedInput-notchedOutline": {
-                    borderColor: "#6366f1",
-                  },
+                  "&:hover .MuiOutlinedInput-notchedOutline": { borderColor: "#6366f1" },
+                  "&.Mui-focused .MuiOutlinedInput-notchedOutline": { borderColor: "#6366f1" },
                 }}
               >
                 {teamsLoading ? (
@@ -512,10 +655,7 @@ export default function EditProjectModal({
                     <MenuItem key={team.id} value={team.id}>
                       <Checkbox
                         checked={selectedTeams.indexOf(team.id) > -1}
-                        sx={{
-                          color: "#6366f1",
-                          "&.Mui-checked": { color: "#6366f1" },
-                        }}
+                        sx={{ color: "#6366f1", "&.Mui-checked": { color: "#6366f1" } }}
                       />
                       <ListItemText primary={team.name} />
                     </MenuItem>
@@ -523,15 +663,260 @@ export default function EditProjectModal({
                 )}
               </Select>
             </FormControl>
-            <Typography
-              variant="caption"
-              color="text.secondary"
-              sx={{ display: "block", mt: 1 }}
-            >
-              Selecione os times que serão responsáveis por este projeto.
+          </Box>
+
+          {/* ── Participação no Projeto ── */}
+          <Box>
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1.5 }}>
+              <PersonAdd sx={{ color: "#6366f1", fontSize: 20 }} />
+              <Typography variant="body2" fontWeight={600} color="text.secondary">
+                Participação no Projeto
+              </Typography>
+              <Chip
+                label="Opcional"
+                size="small"
+                sx={{
+                  height: 20,
+                  fontSize: "0.65rem",
+                  bgcolor: "rgba(107,114,128,0.1)",
+                  color: "#6b7280",
+                }}
+              />
+            </Box>
+
+            {teamsLoading ? (
+              <Box
+                sx={{
+                  border: "1.5px solid rgba(99,102,241,0.15)",
+                  borderRadius: 2.5,
+                  overflow: "hidden",
+                }}
+              >
+                {[0, 1, 2].map((i) => (
+                  <Box
+                    key={i}
+                    sx={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 1.5,
+                      px: 2,
+                      py: 1.5,
+                      borderBottom: i < 2 ? "1px solid rgba(0,0,0,0.05)" : "none",
+                    }}
+                  >
+                    <Box sx={{ width: 36, height: 36, borderRadius: "50%", bgcolor: "rgba(99,102,241,0.08)", flexShrink: 0 }} />
+                    <Box sx={{ flex: 1 }}>
+                      <Box sx={{ height: 12, width: "40%", borderRadius: 1, bgcolor: "rgba(0,0,0,0.07)", mb: 0.75 }} />
+                      <Box sx={{ height: 10, width: "25%", borderRadius: 1, bgcolor: "rgba(0,0,0,0.05)" }} />
+                    </Box>
+                    <Box sx={{ width: 130, height: 32, borderRadius: 1, bgcolor: "rgba(0,0,0,0.05)" }} />
+                    <Box sx={{ width: 40, height: 22, borderRadius: 10, bgcolor: "rgba(0,0,0,0.05)" }} />
+                  </Box>
+                ))}
+              </Box>
+            ) : displayParticipants.length === 0 ? (
+              <Box
+                sx={{
+                  border: "1.5px dashed rgba(99,102,241,0.2)",
+                  borderRadius: 2.5,
+                  py: 3,
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  gap: 0.5,
+                  bgcolor: "rgba(99,102,241,0.015)",
+                }}
+              >
+                <Groups sx={{ fontSize: 32, color: "rgba(99,102,241,0.3)" }} />
+                <Typography variant="body2" color="text.disabled" fontWeight={500}>
+                  Selecione os times acima
+                </Typography>
+                <Typography variant="caption" color="text.disabled">
+                  Os membros aparecerão aqui para configurar a participação
+                </Typography>
+              </Box>
+            ) : (
+              <Box
+                sx={{
+                  border: "1.5px solid rgba(99,102,241,0.18)",
+                  borderRadius: 2.5,
+                  overflow: "hidden",
+                }}
+              >
+                {/* Header */}
+                <Box
+                  sx={{
+                    px: 2,
+                    py: 1,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    bgcolor: "rgba(99,102,241,0.04)",
+                    borderBottom: "1px solid rgba(99,102,241,0.1)",
+                  }}
+                >
+                  <Typography variant="caption" fontWeight={600} color="text.secondary">
+                    {includedCount} de {displayParticipants.length} participantes selecionados
+                  </Typography>
+                  <Box sx={{ display: "flex", gap: 1 }}>
+                    {["Marcar todos", "Desmarcar todos"].map((label, i) => (
+                      <Typography
+                        key={label}
+                        variant="caption"
+                        fontWeight={600}
+                        onClick={() => toggleAll(i === 0)}
+                        sx={{
+                          color: i === 0 ? "#6366f1" : "#6b7280",
+                          cursor: "pointer",
+                          "&:hover": { textDecoration: "underline" },
+                        }}
+                      >
+                        {label}
+                        {i === 0 && (
+                          <Typography component="span" variant="caption" color="text.disabled" sx={{ mx: 0.5 }}>
+                            ·
+                          </Typography>
+                        )}
+                      </Typography>
+                    ))}
+                  </Box>
+                </Box>
+
+                {/* Member rows */}
+                <Box sx={{ maxHeight: 300, overflowY: "auto" }}>
+                  {displayParticipants.map((participant, index) => {
+                    const rc = getRoleConfig(participant.role);
+                    return (
+                      <Box key={participant.userId}>
+                        <Box
+                          sx={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: 1.5,
+                            px: 2,
+                            py: 1.25,
+                            transition: "background 0.15s, opacity 0.2s",
+                            opacity: participant.included ? 1 : 0.45,
+                            "&:hover": {
+                              bgcolor: participant.included
+                                ? alpha(rc.color, 0.04)
+                                : "rgba(0,0,0,0.02)",
+                            },
+                          }}
+                        >
+                          <Avatar
+                            src={participant.avatarUrl ?? undefined}
+                            alt={participant.userName}
+                            sx={{
+                              width: 36,
+                              height: 36,
+                              bgcolor: rc.color,
+                              fontSize: "0.85rem",
+                              fontWeight: 700,
+                              border: `2px solid ${alpha(rc.color, 0.25)}`,
+                              flexShrink: 0,
+                            }}
+                          >
+                            {participant.userName.charAt(0).toUpperCase()}
+                          </Avatar>
+
+                          <Box sx={{ flex: 1, minWidth: 0 }}>
+                            <Typography variant="body2" fontWeight={600} noWrap sx={{ lineHeight: 1.3 }}>
+                              {participant.userName}
+                            </Typography>
+                            <Chip
+                              label={participant.fromTeamName}
+                              size="small"
+                              icon={<Groups sx={{ fontSize: "10px !important" }} />}
+                              sx={{
+                                mt: 0.4,
+                                height: 16,
+                                fontSize: "0.6rem",
+                                fontWeight: 600,
+                                bgcolor: "rgba(99,102,241,0.08)",
+                                color: "#6366f1",
+                                "& .MuiChip-label": { px: 0.75 },
+                                "& .MuiChip-icon": { ml: 0.5 },
+                              }}
+                            />
+                          </Box>
+
+                          <Tooltip
+                            title={participant.included ? "Função neste projeto" : "Ative para definir a função"}
+                            placement="top"
+                          >
+                            <TextField
+                              select
+                              size="small"
+                              value={participant.role}
+                              onChange={(e) => updateRole(participant.userId, e.target.value)}
+                              disabled={!participant.included}
+                              sx={{
+                                minWidth: 136,
+                                flexShrink: 0,
+                                "& .MuiSelect-select": { py: "6px" },
+                                "& .MuiOutlinedInput-notchedOutline": {
+                                  borderColor: participant.included
+                                    ? alpha(rc.color, 0.35)
+                                    : "rgba(0,0,0,0.1)",
+                                },
+                                "&:hover .MuiOutlinedInput-notchedOutline": { borderColor: rc.color },
+                              }}
+                            >
+                              {roleOptions.map((opt) => (
+                                <MenuItem key={opt.value} value={opt.value}>
+                                  <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                                    <Box
+                                      sx={{
+                                        width: 8,
+                                        height: 8,
+                                        borderRadius: "50%",
+                                        bgcolor: opt.color,
+                                        flexShrink: 0,
+                                      }}
+                                    />
+                                    <Typography variant="body2" fontSize="0.8rem">
+                                      {opt.label}
+                                    </Typography>
+                                  </Box>
+                                </MenuItem>
+                              ))}
+                            </TextField>
+                          </Tooltip>
+
+                          <Tooltip
+                            title={participant.included ? "Excluir do projeto" : "Incluir no projeto"}
+                            placement="top"
+                          >
+                            <Switch
+                              checked={participant.included}
+                              onChange={() => toggleParticipant(participant.userId)}
+                              size="small"
+                              sx={{
+                                flexShrink: 0,
+                                "& .MuiSwitch-switchBase.Mui-checked": { color: "#6366f1" },
+                                "& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track": { bgcolor: "#6366f1" },
+                              }}
+                            />
+                          </Tooltip>
+                        </Box>
+
+                        {index < displayParticipants.length - 1 && (
+                          <Divider sx={{ borderColor: "rgba(0,0,0,0.05)" }} />
+                        )}
+                      </Box>
+                    );
+                  })}
+                </Box>
+              </Box>
+            )}
+
+            <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1 }}>
+              Escolha quais membros participarão deste projeto e sua função — independente do papel no time.
             </Typography>
           </Box>
 
+          {/* Dates */}
           <Box
             sx={{
               display: "grid",
@@ -573,6 +958,7 @@ export default function EditProjectModal({
             />
           </Box>
 
+          {/* Actions */}
           <Box
             sx={{
               display: "flex",
@@ -609,11 +995,7 @@ export default function EditProjectModal({
               variant="contained"
               disabled={loading}
               startIcon={
-                loading ? (
-                  <CircularProgress size={20} color="inherit" />
-                ) : (
-                  <Save />
-                )
+                loading ? <CircularProgress size={20} color="inherit" /> : <Save />
               }
               sx={{ px: 4, py: 1.5, borderRadius: 3, fontSize: "1rem" }}
             >

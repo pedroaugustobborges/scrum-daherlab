@@ -496,6 +496,12 @@ export interface WizardStepProps {
   isValid?: boolean;
 }
 
+/** A member selected to participate in a project (project-scoped role) */
+export interface WizardParticipant {
+  userId: string;
+  role: string;
+}
+
 /** Wizard data (all steps) */
 export interface WizardData {
   // Step 1: Basic Info
@@ -504,6 +510,7 @@ export interface WizardData {
   start_date: string;
   end_date: string;
   selectedTeams: string[];
+  projectParticipants: WizardParticipant[];
   status: string;
   strategic_planning: boolean | null;
 

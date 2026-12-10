@@ -43,7 +43,11 @@ export default function Modal({ open, onClose, title, children, maxWidth = 'sm' 
           boxShadow: isDarkMode
             ? '0 25px 50px -12px rgba(0, 0, 0, 0.5)'
             : '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
-          overflow: 'visible',
+          // 'visible' was breaking scroll containment on tall modals
+          overflow: 'hidden',
+          display: 'flex',
+          flexDirection: 'column',
+          maxHeight: 'calc(100dvh - 64px)',
         },
       }}
       sx={{
@@ -82,7 +86,7 @@ export default function Modal({ open, onClose, title, children, maxWidth = 'sm' 
           <Close />
         </IconButton>
       </DialogTitle>
-      <DialogContent sx={{ p: 4, mt: 2 }}>
+      <DialogContent sx={{ p: 4, mt: 2, overflowY: 'auto' }}>
         <Box>{children}</Box>
       </DialogContent>
     </Dialog>

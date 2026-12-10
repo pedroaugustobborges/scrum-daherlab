@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import {
   TextField,
   Button,
@@ -47,6 +47,14 @@ import { notifyProjectTeamMembers, notifyProjectOnHold } from "@/services/humand
 interface Team {
   id: string;
   name: string;
+}
+
+interface TeamMemberRow {
+  teamId: string;
+  userId: string;
+  role: string;
+  fullName: string;
+  avatarUrl: string | null;
 }
 
 interface ProjectParticipant {
@@ -111,9 +119,12 @@ export default function CreateProjectModal({
   const [uploadError, setUploadError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Project participation
-  const [projectParticipants, setProjectParticipants] = useState<ProjectParticipant[]>([]);
-  const [participantsLoading, setParticipantsLoading] = useState(false);
+  // All member rows for teams accessible to this user — loaded once with fetchTeams
+  const [allTeamMembers, setAllTeamMembers] = useState<TeamMemberRow[]>([]);
+  // Per-user overrides: role and included status set by the user in the form
+  const [participantOverrides, setParticipantOverrides] = useState<
+    Record<string, { role?: string; included?: boolean }>
+  >({});
 
   // Fetch teams when modal opens
   useEffect(() => {
@@ -131,65 +142,46 @@ export default function CreateProjectModal({
     };
   }, [imagePreview]);
 
-  // Re-load participants whenever the team selection or the fetched teams change
-  useEffect(() => {
-    if (selectedTeams.length === 0) {
-      setProjectParticipants([]);
-      return;
-    }
+  // Derived synchronously — no async, no useEffect, no race conditions
+  const projectParticipants = useMemo<ProjectParticipant[]>(() => {
+    if (selectedTeams.length === 0) return [];
 
-    const loadParticipants = async () => {
-      setParticipantsLoading(true);
-      try {
-        const { data } = await supabase
-          .from("team_members")
-          .select("role, team_id, user_profile:profiles!user_id(id, full_name, avatar_url)")
-          .in("team_id", selectedTeams);
+    const teamSet = new Set(selectedTeams);
+    const teamNameMap = new Map(teams.map((t) => [t.id, t.name]));
+    const seen = new Set<string>();
+    const items: ProjectParticipant[] = [];
 
-        setProjectParticipants((prev) => {
-          const prevMap = new Map(prev.map((p) => [p.userId, p]));
-          const teamMap = new Map(teams.map((t) => [t.id, t.name]));
-          const newMap = new Map<string, ProjectParticipant>();
-
-          (data || []).forEach((tm: any) => {
-            const p = tm.user_profile;
-            if (!p?.id || newMap.has(p.id)) return;
-            const existing = prevMap.get(p.id);
-            newMap.set(p.id, {
-              userId: p.id,
-              userName: p.full_name || "Sem nome",
-              avatarUrl: p.avatar_url,
-              role: existing?.role || tm.role || "developer",
-              included: existing?.included ?? true,
-              fromTeamId: tm.team_id,
-              fromTeamName: teamMap.get(tm.team_id) || "Time",
-            });
-          });
-
-          return Array.from(newMap.values()).sort((a, b) => {
-            const pa = ROLE_PRIORITY.indexOf(a.role);
-            const pb = ROLE_PRIORITY.indexOf(b.role);
-            const sa = pa === -1 ? 99 : pa;
-            const sb = pb === -1 ? 99 : pb;
-            if (sa !== sb) return sa - sb;
-            return a.userName.localeCompare(b.userName);
-          });
+    allTeamMembers
+      .filter((tm) => teamSet.has(tm.teamId))
+      .forEach((tm) => {
+        if (seen.has(tm.userId)) return; // first team wins for duplicates
+        seen.add(tm.userId);
+        const ov = participantOverrides[tm.userId] ?? {};
+        items.push({
+          userId: tm.userId,
+          userName: tm.fullName || "Sem nome",
+          avatarUrl: tm.avatarUrl,
+          role: ov.role ?? tm.role ?? "developer",
+          included: ov.included ?? true,
+          fromTeamId: tm.teamId,
+          fromTeamName: teamNameMap.get(tm.teamId) ?? "Time",
         });
-      } catch (err) {
-        console.error("Error loading team members for participation:", err);
-        toast.error("Erro ao carregar membros dos times");
-      } finally {
-        setParticipantsLoading(false);
-      }
-    };
+      });
 
-    loadParticipants();
-  }, [selectedTeams, teams]);
+    return items.sort((a, b) => {
+      const pa = ROLE_PRIORITY.indexOf(a.role);
+      const pb = ROLE_PRIORITY.indexOf(b.role);
+      const sa = pa === -1 ? 99 : pa;
+      const sb = pb === -1 ? 99 : pb;
+      if (sa !== sb) return sa - sb;
+      return a.userName.localeCompare(b.userName);
+    });
+  }, [selectedTeams, allTeamMembers, teams, participantOverrides]);
 
   const fetchTeams = async () => {
     setTeamsLoading(true);
     try {
-      // Fetch teams where the current user is a member
+      // ── 1. Which teams can this user see? ──
       const { data: userTeamMembers, error: memberError } = await supabase
         .from("team_members")
         .select("team_id")
@@ -197,27 +189,65 @@ export default function CreateProjectModal({
 
       if (memberError) throw memberError;
 
-      const userTeamIds = userTeamMembers?.map((tm) => tm.team_id) || [];
+      const userTeamIds = userTeamMembers?.map((tm: any) => tm.team_id) || [];
 
+      let resolvedTeams: Team[] = [];
       if (userTeamIds.length === 0) {
-        // If user is not a member of any team, show all teams
         const { data: allTeams, error: teamsError } = await supabase
           .from("teams")
           .select("id, name")
           .order("name");
-
         if (teamsError) throw teamsError;
-        setTeams(allTeams || []);
+        resolvedTeams = allTeams || [];
       } else {
-        // Show teams where user is a member
         const { data: userTeams, error: teamsError } = await supabase
           .from("teams")
           .select("id, name")
           .in("id", userTeamIds)
           .order("name");
-
         if (teamsError) throw teamsError;
-        setTeams(userTeams || []);
+        resolvedTeams = userTeams || [];
+      }
+      setTeams(resolvedTeams);
+
+      // ── 2. Eagerly load all member rows for those teams ──
+      //    This powers the synchronous participant list — no extra fetch on select.
+      if (resolvedTeams.length > 0) {
+        const teamIds = resolvedTeams.map((t) => t.id);
+
+        const { data: memberRows, error: mErr } = await supabase
+          .from("team_members")
+          .select("team_id, user_id, role")
+          .in("team_id", teamIds);
+
+        if (mErr) throw mErr;
+
+        const rows = memberRows || [];
+        const uniqueUserIds = [...new Set(rows.map((r: any) => r.user_id))];
+
+        let profileMap = new Map<string, any>();
+        if (uniqueUserIds.length > 0) {
+          const { data: profileRows, error: pErr } = await supabase
+            .from("profiles")
+            .select("id, full_name, avatar_url")
+            .in("id", uniqueUserIds);
+
+          if (pErr) throw pErr;
+          (profileRows || []).forEach((p: any) => profileMap.set(p.id, p));
+        }
+
+        setAllTeamMembers(
+          rows.map((r: any) => {
+            const p = profileMap.get(r.user_id) ?? {};
+            return {
+              teamId: r.team_id,
+              userId: r.user_id,
+              role: r.role ?? "developer",
+              fullName: p.full_name ?? "Sem nome",
+              avatarUrl: p.avatar_url ?? null,
+            };
+          }),
+        );
       }
     } catch (error) {
       console.error("Error fetching teams:", error);
@@ -346,19 +376,26 @@ export default function CreateProjectModal({
   };
 
   const toggleParticipant = (userId: string) => {
-    setProjectParticipants((prev) =>
-      prev.map((p) => (p.userId === userId ? { ...p, included: !p.included } : p))
-    );
+    setParticipantOverrides((prev) => {
+      const current = prev[userId] ?? {};
+      const currentIncluded = current.included ?? true;
+      return { ...prev, [userId]: { ...current, included: !currentIncluded } };
+    });
   };
 
   const updateParticipantRole = (userId: string, role: string) => {
-    setProjectParticipants((prev) =>
-      prev.map((p) => (p.userId === userId ? { ...p, role } : p))
-    );
+    setParticipantOverrides((prev) => ({
+      ...prev,
+      [userId]: { ...(prev[userId] ?? {}), role },
+    }));
   };
 
   const toggleAllParticipants = (included: boolean) => {
-    setProjectParticipants((prev) => prev.map((p) => ({ ...p, included })));
+    const updates: Record<string, { role?: string; included: boolean }> = {};
+    projectParticipants.forEach((p) => {
+      updates[p.userId] = { ...(participantOverrides[p.userId] ?? {}), included };
+    });
+    setParticipantOverrides((prev) => ({ ...prev, ...updates }));
   };
 
   const getRoleConfig = (role: string) =>
@@ -501,7 +538,7 @@ export default function CreateProjectModal({
       on_hold_reason: "",
     });
     setSelectedTeams([]);
-    setProjectParticipants([]);
+    setParticipantOverrides({});
     handleRemoveImage();
   };
 
@@ -1080,7 +1117,7 @@ export default function CreateProjectModal({
               />
             </Box>
 
-            {selectedTeams.length === 0 ? (
+            {selectedTeams.length === 0 && !teamsLoading ? (
               /* Placeholder when no teams are selected */
               <Box
                 sx={{
@@ -1102,8 +1139,8 @@ export default function CreateProjectModal({
                   Os membros aparecerão aqui para você configurar a participação
                 </Typography>
               </Box>
-            ) : participantsLoading ? (
-              /* Loading skeletons */
+            ) : teamsLoading ? (
+              /* Loading skeletons while teams + members are being fetched */
               <Box
                 sx={{
                   border: "1.5px solid rgba(99,102,241,0.15)",

@@ -50,6 +50,7 @@ const initialWizardData: WizardData = {
   start_date: '',
   end_date: '',
   selectedTeams: [],
+  projectParticipants: [],
   status: 'active',
   strategic_planning: null,
   // Step 2
@@ -225,6 +226,21 @@ export default function ProjectCreationWizard({
         if (teamsError) {
           console.error('Error associating teams:', teamsError)
           // Don't throw - project was created successfully
+        }
+      }
+
+      // 4. Save project-level participation
+      if (wizardData.projectParticipants.length > 0) {
+        const membersToInsert = wizardData.projectParticipants.map((p) => ({
+          project_id: projectId,
+          user_id: p.userId,
+          role: p.role,
+        }))
+        const { error: membersError } = await supabase
+          .from('project_members')
+          .insert(membersToInsert)
+        if (membersError) {
+          console.error('Error saving project members:', membersError)
         }
       }
 

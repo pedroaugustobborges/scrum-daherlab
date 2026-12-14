@@ -31,6 +31,7 @@ import {
   TableContainer,
   TableHead,
   TableRow,
+  Avatar,
   alpha,
   useTheme,
 } from "@mui/material";
@@ -49,6 +50,7 @@ import {
   ExpandMore,
   ExpandLess,
   Groups,
+  Person,
   ViewModule,
   ViewList,
   ChevronRight,
@@ -79,6 +81,12 @@ interface Team {
   name: string;
 }
 
+interface Responsavel {
+  id: string;
+  full_name: string;
+  avatar_url: string | null;
+}
+
 interface Filters {
   search: string;
   status: string[];
@@ -87,6 +95,7 @@ interface Filters {
   endDateFrom: string;
   endDateTo: string;
   teams: string[];
+  responsavel: string;
 }
 
 const statusConfig: Record<string, { label: string; color: any }> = {
@@ -104,6 +113,7 @@ const initialFilters: Filters = {
   endDateFrom: "",
   endDateTo: "",
   teams: [],
+  responsavel: "",
 };
 
 const VIEW_MODE_STORAGE_KEY = "projects-view-mode";
@@ -141,6 +151,8 @@ export default function Projects() {
   const [projectTeams, setProjectTeams] = useState<Record<string, string[]>>(
     {},
   );
+  const [responsaveis, setResponsaveis] = useState<Responsavel[]>([]);
+  const [projectResponsavelMap, setProjectResponsavelMap] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [exportLoading, setExportLoading] = useState(false);
   const [createWizardOpen, setCreateWizardOpen] = useState(false);
@@ -251,6 +263,39 @@ export default function Projects() {
         }
       });
       setProjectTeams(mapping);
+
+      // ── Fetch responsáveis for visible projects ──
+      const visibleProjectIds = visibleProjects.map((p) => p.id);
+      if (visibleProjectIds.length > 0) {
+        const { data: pmResponsavelRows } = await supabase
+          .from("project_members")
+          .select("project_id, user_id")
+          .eq("role", "responsavel")
+          .in("project_id", visibleProjectIds);
+
+        const respMap: Record<string, string> = {};
+        const uniqueUserIds: string[] = [];
+        pmResponsavelRows?.forEach((row: any) => {
+          respMap[row.project_id] = row.user_id;
+          if (!uniqueUserIds.includes(row.user_id)) {
+            uniqueUserIds.push(row.user_id);
+          }
+        });
+        setProjectResponsavelMap(respMap);
+
+        if (uniqueUserIds.length > 0) {
+          const { data: profiles } = await supabase
+            .from("profiles")
+            .select("id, full_name, avatar_url")
+            .in("id", uniqueUserIds)
+            .order("full_name");
+          setResponsaveis(
+            (profiles || []).filter((p: any) => p.full_name) as Responsavel[],
+          );
+        } else {
+          setResponsaveis([]);
+        }
+      }
     } catch (error) {
       console.error("Error fetching data:", error);
       toast.error("Erro ao carregar projetos");
@@ -322,9 +367,16 @@ export default function Projects() {
         }
       }
 
+      // Responsável filter
+      if (filters.responsavel) {
+        if (projectResponsavelMap[project.id] !== filters.responsavel) {
+          return false;
+        }
+      }
+
       return true;
     });
-  }, [projects, filters, projectTeams]);
+  }, [projects, filters, projectTeams, projectResponsavelMap]);
 
   const hasActiveFilters = useMemo(() => {
     return (
@@ -334,7 +386,8 @@ export default function Projects() {
       filters.startDateTo !== "" ||
       filters.endDateFrom !== "" ||
       filters.endDateTo !== "" ||
-      filters.teams.length > 0
+      filters.teams.length > 0 ||
+      filters.responsavel !== ""
     );
   }, [filters]);
 
@@ -782,58 +835,143 @@ export default function Projects() {
                 </Grid>
               </Box>
 
-              {/* Row 3: Teams Filter */}
-              <FormControl fullWidth>
-                <InputLabel id="teams-filter-label">Times</InputLabel>
-                <Select
-                  labelId="teams-filter-label"
-                  multiple
-                  value={filters.teams}
-                  onChange={(e) => handleFilterChange("teams", e.target.value)}
-                  input={<OutlinedInput label="Times" />}
-                  renderValue={(selected) => (
-                    <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5 }}>
-                      {selected.map((value) => {
-                        const team = teams.find((t) => t.id === value);
-                        return (
-                          <Chip
-                            key={value}
-                            label={team?.name || value}
-                            size="small"
-                            icon={<Groups sx={{ fontSize: 16 }} />}
+              {/* Row 3: Teams + Responsável Filters */}
+              <Grid container spacing={2}>
+                <Grid item xs={12} md={6}>
+                  <FormControl fullWidth>
+                    <InputLabel id="teams-filter-label">Times</InputLabel>
+                    <Select
+                      labelId="teams-filter-label"
+                      multiple
+                      value={filters.teams}
+                      onChange={(e) =>
+                        handleFilterChange("teams", e.target.value)
+                      }
+                      input={<OutlinedInput label="Times" />}
+                      renderValue={(selected) => (
+                        <Box
+                          sx={{ display: "flex", flexWrap: "wrap", gap: 0.5 }}
+                        >
+                          {selected.map((value) => {
+                            const team = teams.find((t) => t.id === value);
+                            return (
+                              <Chip
+                                key={value}
+                                label={team?.name || value}
+                                size="small"
+                                icon={<Groups sx={{ fontSize: 16 }} />}
+                                sx={{
+                                  fontWeight: 600,
+                                  bgcolor: "rgba(124, 58, 237, 0.1)",
+                                  color: "#7c3aed",
+                                  "& .MuiChip-icon": { color: "#7c3aed" },
+                                }}
+                              />
+                            );
+                          })}
+                        </Box>
+                      )}
+                      sx={{
+                        borderRadius: 2,
+                        "&:hover .MuiOutlinedInput-notchedOutline": {
+                          borderColor: "#6366f1",
+                        },
+                        "&.Mui-focused .MuiOutlinedInput-notchedOutline": {
+                          borderColor: "#6366f1",
+                        },
+                      }}
+                    >
+                      {teams.map((team) => (
+                        <MenuItem key={team.id} value={team.id}>
+                          <Box
                             sx={{
-                              fontWeight: 600,
-                              bgcolor: "rgba(124, 58, 237, 0.1)",
-                              color: "#7c3aed",
-                              "& .MuiChip-icon": { color: "#7c3aed" },
+                              display: "flex",
+                              alignItems: "center",
+                              gap: 1,
                             }}
-                          />
+                          >
+                            <Groups sx={{ fontSize: 20, color: "#7c3aed" }} />
+                            <Typography>{team.name}</Typography>
+                          </Box>
+                        </MenuItem>
+                      ))}
+                    </Select>
+                  </FormControl>
+                </Grid>
+
+                <Grid item xs={12} md={6}>
+                  <FormControl fullWidth>
+                    <InputLabel id="responsavel-filter-label">
+                      Responsável
+                    </InputLabel>
+                    <Select
+                      labelId="responsavel-filter-label"
+                      value={filters.responsavel}
+                      onChange={(e) =>
+                        handleFilterChange("responsavel", e.target.value)
+                      }
+                      input={<OutlinedInput label="Responsável" />}
+                      renderValue={(value) => {
+                        const resp = responsaveis.find((r) => r.id === value);
+                        return resp ? (
+                          <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                            <Avatar
+                              src={resp.avatar_url ?? undefined}
+                              sx={{
+                                width: 24,
+                                height: 24,
+                                fontSize: "0.7rem",
+                                bgcolor: "#d97706",
+                              }}
+                            >
+                              {resp.full_name.charAt(0).toUpperCase()}
+                            </Avatar>
+                            <Typography variant="body2" fontWeight={600} color="#d97706">
+                              {resp.full_name}
+                            </Typography>
+                          </Box>
+                        ) : (
+                          value
                         );
-                      })}
-                    </Box>
-                  )}
-                  sx={{
-                    borderRadius: 2,
-                    "&:hover .MuiOutlinedInput-notchedOutline": {
-                      borderColor: "#6366f1",
-                    },
-                    "&.Mui-focused .MuiOutlinedInput-notchedOutline": {
-                      borderColor: "#6366f1",
-                    },
-                  }}
-                >
-                  {teams.map((team) => (
-                    <MenuItem key={team.id} value={team.id}>
-                      <Box
-                        sx={{ display: "flex", alignItems: "center", gap: 1 }}
-                      >
-                        <Groups sx={{ fontSize: 20, color: "#7c3aed" }} />
-                        <Typography>{team.name}</Typography>
-                      </Box>
-                    </MenuItem>
-                  ))}
-                </Select>
-              </FormControl>
+                      }}
+                      sx={{
+                        borderRadius: 2,
+                        "&:hover .MuiOutlinedInput-notchedOutline": {
+                          borderColor: "#6366f1",
+                        },
+                        "&.Mui-focused .MuiOutlinedInput-notchedOutline": {
+                          borderColor: "#6366f1",
+                        },
+                      }}
+                    >
+                      <MenuItem value="">
+                        <Typography color="text.secondary" fontStyle="italic">
+                          Todos
+                        </Typography>
+                      </MenuItem>
+                      {responsaveis.map((resp) => (
+                        <MenuItem key={resp.id} value={resp.id}>
+                          <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
+                            <Avatar
+                              src={resp.avatar_url ?? undefined}
+                              sx={{
+                                width: 32,
+                                height: 32,
+                                fontSize: "0.8rem",
+                                bgcolor: "#d97706",
+                                border: "2px solid rgba(217, 119, 6, 0.2)",
+                              }}
+                            >
+                              {resp.full_name.charAt(0).toUpperCase()}
+                            </Avatar>
+                            <Typography fontWeight={500}>{resp.full_name}</Typography>
+                          </Box>
+                        </MenuItem>
+                      ))}
+                    </Select>
+                  </FormControl>
+                </Grid>
+              </Grid>
             </Box>
           </Collapse>
         </Paper>

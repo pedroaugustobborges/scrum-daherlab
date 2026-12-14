@@ -31,6 +31,7 @@ interface ProjectLatency {
 interface ActionLatencyWidgetProps {
   teamIds?: string[];
   strategicFilter?: "all" | "yes" | "no";
+  extraProjectIds?: string[] | null;
 }
 
 const ITEMS_PER_PAGE = 4;
@@ -94,6 +95,7 @@ function latencyChip(days: number): {
 export default function ActionLatencyWidget({
   teamIds = [],
   strategicFilter = "all",
+  extraProjectIds = null,
 }: ActionLatencyWidgetProps = {}) {
   const theme = useTheme();
   const isDarkMode = theme.palette.mode === "dark";
@@ -111,7 +113,7 @@ export default function ActionLatencyWidget({
   useEffect(() => {
     setCurrentPage(1);
     fetchLatency();
-  }, [JSON.stringify(teamIds), strategicFilter]);
+  }, [JSON.stringify(teamIds), strategicFilter, JSON.stringify(extraProjectIds)]);
 
   const fetchLatency = async () => {
     try {
@@ -155,6 +157,17 @@ export default function ActionLatencyWidget({
           ...(ptRows ?? []).map((pt: any) => pt.project_id),
         ].filter(Boolean));
         activeProjectIds = activeProjectIds.filter((id) => teamProjectIds.has(id));
+      }
+
+      // Apply extra project IDs from dashboard filters (name/status/responsável/participante)
+      if (extraProjectIds !== null) {
+        if (extraProjectIds.length === 0) {
+          setProjects([]);
+          setLoading(false);
+          return;
+        }
+        const extraSet = new Set(extraProjectIds);
+        activeProjectIds = (activeProjectIds ?? []).filter((id) => extraSet.has(id));
       }
 
       if (!activeProjectIds || activeProjectIds.length === 0) {

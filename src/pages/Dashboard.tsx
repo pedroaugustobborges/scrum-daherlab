@@ -261,6 +261,9 @@ export default function Dashboard() {
   const [statusModalOpen, setStatusModalOpen] = useState(false);
   const [dashboardFilters, setDashboardFilters] = useState<DashboardFilters>(initialDashboardFilters);
   const [filterModalOpen, setFilterModalOpen] = useState(false);
+  /** Pre-resolved project IDs from project-level filters (name/status/responsável/participante).
+   *  null = no restriction. [] = nothing matches. */
+  const [extraProjectIds, setExtraProjectIds] = useState<string[] | null>(null);
 
   const totalActivitiesPages = Math.ceil(
     recentActivities.length / ACTIVITIES_PER_PAGE,
@@ -309,6 +312,13 @@ export default function Dashboard() {
 
   useEffect(() => {
     fetchDashboardData(dashboardFilters);
+  }, [JSON.stringify(dashboardFilters)]);
+
+  // Resolve project-level filter IDs for the component-based widgets
+  useEffect(() => {
+    resolveProjectLevelFilter(dashboardFilters).then((result) => {
+      setExtraProjectIds(result === null ? null : [...result]);
+    });
   }, [JSON.stringify(dashboardFilters)]);
 
   const EMPTY_ID = "00000000-0000-0000-0000-000000000000";
@@ -1046,11 +1056,11 @@ export default function Dashboard() {
     // Component-based widgets — receive teamId so they react to the filter
     switch (type) {
       case "activeProjects":
-        return <ActiveProjectsWidget teamIds={dashboardFilters.teamIds} strategicFilter={dashboardFilters.strategic} />;
+        return <ActiveProjectsWidget teamIds={dashboardFilters.teamIds} strategicFilter={dashboardFilters.strategic} extraProjectIds={extraProjectIds} />;
       case "activeSprints":
-        return <ActiveSprintsWidget teamIds={dashboardFilters.teamIds} strategicFilter={dashboardFilters.strategic} />;
+        return <ActiveSprintsWidget teamIds={dashboardFilters.teamIds} strategicFilter={dashboardFilters.strategic} extraProjectIds={extraProjectIds} />;
       case "actionLatency":
-        return <ActionLatencyWidget teamIds={dashboardFilters.teamIds} strategicFilter={dashboardFilters.strategic} />;
+        return <ActionLatencyWidget teamIds={dashboardFilters.teamIds} strategicFilter={dashboardFilters.strategic} extraProjectIds={extraProjectIds} />;
       default:
         break;
     }

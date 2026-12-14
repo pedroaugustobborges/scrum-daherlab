@@ -5,12 +5,12 @@ import {
   Box,
   Typography,
   IconButton,
-  TextField,
-  InputAdornment,
   Avatar,
   Button,
-  Chip,
   CircularProgress,
+  Autocomplete,
+  TextField,
+  Popper,
 } from "@mui/material";
 import {
   Close,
@@ -61,16 +61,16 @@ export function countActiveFilters(f: DashboardFilters): number {
 // ─── Constants ───────────────────────────────────────────────────────────────
 
 const STATUS_OPTIONS = [
-  { value: "active",    label: "Ativo",      color: "#10b981", border: "rgba(16,185,129,0.3)"  },
-  { value: "on-hold",   label: "Em Espera",  color: "#f59e0b", border: "rgba(245,158,11,0.3)"  },
-  { value: "completed", label: "Concluído",  color: "#6366f1", border: "rgba(99,102,241,0.3)"  },
-  { value: "archived",  label: "Arquivado",  color: "#6b7280", border: "rgba(107,114,128,0.3)" },
+  { value: "active",    label: "Ativo",      color: "#10b981" },
+  { value: "on-hold",   label: "Em Espera",  color: "#f59e0b" },
+  { value: "completed", label: "Concluído",  color: "#6366f1" },
+  { value: "archived",  label: "Arquivado",  color: "#6b7280" },
 ];
 
 const STRATEGIC_OPTIONS: { value: StrategicValue; label: string }[] = [
-  { value: "all", label: "Todos"  },
-  { value: "yes", label: "Sim"    },
-  { value: "no",  label: "Não"    },
+  { value: "all", label: "Todos" },
+  { value: "yes", label: "Sim"   },
+  { value: "no",  label: "Não"   },
 ];
 
 interface Team        { id: string; name: string; }
@@ -88,10 +88,11 @@ interface Props {
 export default function DashboardFilterModal({ open, onClose, value, onApply }: Props) {
   const muiTheme = useMUITheme();
   const isDark = muiTheme.palette.mode === "dark";
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
 
   const [draft, setDraft] = useState<DashboardFilters>(value);
   const [teams, setTeams] = useState<Team[]>([]);
+  const [projectNames, setProjectNames] = useState<string[]>([]);
   const [responsaveis, setResponsaveis] = useState<UserProfile[]>([]);
   const [participantes, setParticipantes] = useState<UserProfile[]>([]);
   const [loadingOptions, setLoadingOptions] = useState(false);
@@ -107,18 +108,34 @@ export default function DashboardFilterModal({ open, onClose, value, onApply }: 
     if (!user?.id) return;
     setLoadingOptions(true);
     try {
-      // User's teams
-      const { data: tmData } = await supabase
-        .from("team_members")
-        .select("teams(id, name)")
-        .eq("user_id", user.id);
-      const parsedTeams: Team[] = (tmData || [])
-        .map((r: any) => r.teams)
-        .filter(Boolean)
-        .sort((a: Team, b: Team) => a.name.localeCompare(b.name));
-      setTeams(parsedTeams);
+      // ── Teams: admin sees all, regular user sees only their own ──────────────
+      if (isAdmin) {
+        const { data } = await supabase
+          .from("teams")
+          .select("id, name")
+          .order("name");
+        setTeams((data || []) as Team[]);
+      } else {
+        const { data: tmData } = await supabase
+          .from("team_members")
+          .select("teams(id, name)")
+          .eq("user_id", user.id);
+        const parsed: Team[] = (tmData || [])
+          .map((r: any) => r.teams)
+          .filter(Boolean)
+          .sort((a: Team, b: Team) => a.name.localeCompare(b.name));
+        setTeams(parsed);
+      }
 
-      // All responsáveis across projects
+      // ── Project names for autocomplete ────────────────────────────────────
+      const { data: projectRows } = await supabase
+        .from("projects")
+        .select("name")
+        .order("name");
+      const names = [...new Set((projectRows || []).map((p: any) => p.name as string).filter(Boolean))];
+      setProjectNames(names);
+
+      // ── All responsáveis across projects ──────────────────────────────────
       const { data: respRows } = await supabase
         .from("project_members")
         .select("user_id")
@@ -135,7 +152,7 @@ export default function DashboardFilterModal({ open, onClose, value, onApply }: 
         setResponsaveis([]);
       }
 
-      // All project participants
+      // ── All project participants ───────────────────────────────────────────
       const { data: partRows } = await supabase
         .from("project_members")
         .select("user_id");
@@ -172,7 +189,6 @@ export default function DashboardFilterModal({ open, onClose, value, onApply }: 
     }));
 
   const draftCount = countActiveFilters(draft);
-
   const handleClear = () => setDraft(initialDashboardFilters);
   const handleApply = () => { onApply(draft); onClose(); };
 
@@ -216,7 +232,7 @@ export default function DashboardFilterModal({ open, onClose, value, onApply }: 
     </Box>
   );
 
-  // ── Avatar select row (responsável / participante) ─────────────────────────
+  // ── Avatar select row ──────────────────────────────────────────────────────
   const AvatarSelectRow = ({
     users,
     selectedId,
@@ -228,14 +244,15 @@ export default function DashboardFilterModal({ open, onClose, value, onApply }: 
     onSelect: (id: string) => void;
     color?: string;
   }) => {
-    if (users.length === 0) return (
-      <Typography variant="caption" color="text.disabled" sx={{ fontStyle: "italic" }}>
-        Nenhum encontrado
-      </Typography>
-    );
+    if (users.length === 0)
+      return (
+        <Typography variant="caption" color="text.disabled" sx={{ fontStyle: "italic" }}>
+          Nenhum encontrado
+        </Typography>
+      );
     return (
       <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
-        {/* "Todos" option */}
+        {/* "Todos" pill */}
         <Box
           onClick={() => onSelect("")}
           sx={{
@@ -297,9 +314,7 @@ export default function DashboardFilterModal({ open, onClose, value, onApply }: 
               >
                 {u.full_name.split(" ")[0]}
               </Typography>
-              {isSelected && (
-                <Check sx={{ fontSize: 11, color, flexShrink: 0 }} />
-              )}
+              {isSelected && <Check sx={{ fontSize: 11, color, flexShrink: 0 }} />}
             </Box>
           );
         })}
@@ -365,14 +380,7 @@ export default function DashboardFilterModal({ open, onClose, value, onApply }: 
             )}
           </Box>
         </Box>
-        <IconButton
-          onClick={onClose}
-          size="small"
-          sx={{
-            color: "text.secondary",
-            "&:hover": { bgcolor: hov },
-          }}
-        >
+        <IconButton onClick={onClose} size="small" sx={{ color: "text.secondary", "&:hover": { bgcolor: hov } }}>
           <Close fontSize="small" />
         </IconButton>
       </Box>
@@ -385,41 +393,80 @@ export default function DashboardFilterModal({ open, onClose, value, onApply }: 
           </Box>
         )}
 
-        {/* Nome do Projeto */}
+        {/* Nome do Projeto — Autocomplete */}
         <Box>
           <SectionLabel icon={FolderOpen} label="Nome do Projeto" color="#6366f1" />
-          <TextField
-            fullWidth
-            size="small"
-            placeholder="Buscar por nome..."
+          <Autocomplete
+            freeSolo
+            options={projectNames}
             value={draft.projectName}
-            onChange={(e) => setDraft((prev) => ({ ...prev, projectName: e.target.value }))}
-            InputProps={{
-              startAdornment: (
-                <InputAdornment position="start">
-                  <Search sx={{ fontSize: 16, color: "text.disabled" }} />
-                </InputAdornment>
-              ),
-              endAdornment: draft.projectName ? (
-                <InputAdornment position="end">
-                  <IconButton
-                    size="small"
-                    onClick={() => setDraft((prev) => ({ ...prev, projectName: "" }))}
-                  >
-                    <Close sx={{ fontSize: 14 }} />
-                  </IconButton>
-                </InputAdornment>
-              ) : undefined,
-            }}
-            sx={{
-              "& .MuiOutlinedInput-root": {
-                borderRadius: 2, fontSize: "0.875rem",
-                bgcolor: surf,
-                "& fieldset": { borderColor: divC },
-                "&:hover fieldset": { borderColor: ACCENT },
-                "&.Mui-focused fieldset": { borderColor: ACCENT },
-              },
-            }}
+            onInputChange={(_e, val) => setDraft((prev) => ({ ...prev, projectName: val }))}
+            onChange={(_e, val) => setDraft((prev) => ({ ...prev, projectName: val ?? "" }))}
+            PopperComponent={(props) => (
+              <Popper
+                {...props}
+                modifiers={[{ name: "offset", options: { offset: [0, 4] } }]}
+                sx={{
+                  "& .MuiPaper-root": {
+                    bgcolor: isDark ? "#1e293b" : "#fff",
+                    border: "1px solid",
+                    borderColor: divC,
+                    borderRadius: 2,
+                    boxShadow: isDark
+                      ? "0 8px 24px rgba(0,0,0,0.5)"
+                      : "0 8px 24px rgba(0,0,0,0.1)",
+                  },
+                  "& .MuiAutocomplete-option": {
+                    fontSize: "0.875rem",
+                    px: 2,
+                    py: 1,
+                    "&:hover, &[aria-selected='true']": {
+                      bgcolor: isDark ? "rgba(99,102,241,0.12)" : "rgba(99,102,241,0.06)",
+                    },
+                  },
+                }}
+              />
+            )}
+            renderInput={(params) => (
+              <TextField
+                {...params}
+                size="small"
+                placeholder="Buscar por nome..."
+                InputProps={{
+                  ...params.InputProps,
+                  startAdornment: (
+                    <Box sx={{ display: "flex", alignItems: "center", pl: 0.5, pr: 0.5 }}>
+                      <Search sx={{ fontSize: 16, color: "text.disabled" }} />
+                    </Box>
+                  ),
+                }}
+                sx={{
+                  "& .MuiOutlinedInput-root": {
+                    borderRadius: 2,
+                    fontSize: "0.875rem",
+                    bgcolor: surf,
+                    "& fieldset": { borderColor: divC },
+                    "&:hover fieldset": { borderColor: ACCENT },
+                    "&.Mui-focused fieldset": { borderColor: ACCENT },
+                  },
+                }}
+              />
+            )}
+            renderOption={(props, option) => (
+              <Box
+                component="li"
+                {...props}
+                sx={{ display: "flex", alignItems: "center", gap: 1 }}
+              >
+                <FolderOpen sx={{ fontSize: 15, color: ACCENT, flexShrink: 0 }} />
+                <Typography variant="body2" sx={{ lineHeight: 1 }}>{option}</Typography>
+              </Box>
+            )}
+            noOptionsText={
+              <Typography variant="caption" color="text.disabled">
+                Nenhum projeto encontrado
+              </Typography>
+            }
           />
         </Box>
 
@@ -427,7 +474,7 @@ export default function DashboardFilterModal({ open, onClose, value, onApply }: 
 
         {/* Status */}
         <Box>
-          <SectionLabel icon={Chip as any} label="Status" color="#6366f1" />
+          <SectionLabel icon={Insights} label="Status" color="#6366f1" />
           <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
             {STATUS_OPTIONS.map((opt) => {
               const isSelected = draft.status.includes(opt.value);
@@ -445,22 +492,8 @@ export default function DashboardFilterModal({ open, onClose, value, onApply }: 
                     "&:hover": { bgcolor: isSelected ? `${opt.color}20` : hov },
                   }}
                 >
-                  <Box
-                    sx={{
-                      width: 7, height: 7, borderRadius: "50%",
-                      bgcolor: isSelected ? opt.color : "text.disabled",
-                      flexShrink: 0,
-                      transition: "background 0.15s ease",
-                    }}
-                  />
-                  <Typography
-                    variant="caption"
-                    sx={{
-                      fontWeight: isSelected ? 700 : 400,
-                      color: isSelected ? opt.color : "text.secondary",
-                      lineHeight: 1,
-                    }}
-                  >
+                  <Box sx={{ width: 7, height: 7, borderRadius: "50%", bgcolor: isSelected ? opt.color : "text.disabled", flexShrink: 0, transition: "background 0.15s ease" }} />
+                  <Typography variant="caption" sx={{ fontWeight: isSelected ? 700 : 400, color: isSelected ? opt.color : "text.secondary", lineHeight: 1 }}>
                     {opt.label}
                   </Typography>
                   {isSelected && <Check sx={{ fontSize: 11, color: opt.color }} />}
@@ -492,14 +525,7 @@ export default function DashboardFilterModal({ open, onClose, value, onApply }: 
                     "&:hover": { bgcolor: isSelected ? "rgba(139,92,246,0.18)" : hov },
                   }}
                 >
-                  <Typography
-                    variant="caption"
-                    sx={{
-                      fontWeight: isSelected ? 700 : 400,
-                      color: isSelected ? "#8b5cf6" : "text.secondary",
-                      lineHeight: 1,
-                    }}
-                  >
+                  <Typography variant="caption" sx={{ fontWeight: isSelected ? 700 : 400, color: isSelected ? "#8b5cf6" : "text.secondary", lineHeight: 1 }}>
                     {opt.label}
                   </Typography>
                 </Box>
@@ -508,14 +534,13 @@ export default function DashboardFilterModal({ open, onClose, value, onApply }: 
           </Box>
         </Box>
 
-        {/* Times — only if user has 2+ teams */}
-        {teams.length >= 2 && (
+        {/* Times — shown if user has teams OR is admin */}
+        {teams.length >= 1 && (
           <>
             <Box sx={{ height: "1px", bgcolor: divC }} />
             <Box>
               <SectionLabel icon={Groups} label="Times" color="#7c3aed" />
               <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
-                {/* All teams option */}
                 <Box
                   onClick={() => setDraft((prev) => ({ ...prev, teamIds: [] }))}
                   sx={{
@@ -528,18 +553,10 @@ export default function DashboardFilterModal({ open, onClose, value, onApply }: 
                     "&:hover": { bgcolor: draft.teamIds.length === 0 ? "rgba(124,58,237,0.16)" : hov },
                   }}
                 >
-                  <Typography
-                    variant="caption"
-                    sx={{
-                      fontWeight: draft.teamIds.length === 0 ? 600 : 400,
-                      color: draft.teamIds.length === 0 ? "#7c3aed" : "text.secondary",
-                      lineHeight: 1,
-                    }}
-                  >
+                  <Typography variant="caption" sx={{ fontWeight: draft.teamIds.length === 0 ? 600 : 400, color: draft.teamIds.length === 0 ? "#7c3aed" : "text.secondary", lineHeight: 1 }}>
                     Todos
                   </Typography>
                 </Box>
-
                 {teams.map((team) => {
                   const isChecked = draft.teamIds.includes(team.id);
                   return (
@@ -556,14 +573,7 @@ export default function DashboardFilterModal({ open, onClose, value, onApply }: 
                         "&:hover": { bgcolor: isChecked ? "rgba(124,58,237,0.16)" : hov },
                       }}
                     >
-                      <Typography
-                        variant="caption"
-                        sx={{
-                          fontWeight: isChecked ? 600 : 400,
-                          color: isChecked ? "#7c3aed" : "text.secondary",
-                          lineHeight: 1,
-                        }}
-                      >
+                      <Typography variant="caption" sx={{ fontWeight: isChecked ? 600 : 400, color: isChecked ? "#7c3aed" : "text.secondary", lineHeight: 1 }}>
                         {team.name}
                       </Typography>
                       {isChecked && <Check sx={{ fontSize: 11, color: "#7c3aed" }} />}
@@ -580,12 +590,7 @@ export default function DashboardFilterModal({ open, onClose, value, onApply }: 
         {/* Responsável */}
         <Box>
           <SectionLabel icon={Person} label="Responsável" color="#d97706" />
-          <AvatarSelectRow
-            users={responsaveis}
-            selectedId={draft.responsavelId}
-            onSelect={(id) => setDraft((prev) => ({ ...prev, responsavelId: id }))}
-            color="#d97706"
-          />
+          <AvatarSelectRow users={responsaveis} selectedId={draft.responsavelId} onSelect={(id) => setDraft((prev) => ({ ...prev, responsavelId: id }))} color="#d97706" />
         </Box>
 
         <Box sx={{ height: "1px", bgcolor: divC }} />
@@ -593,12 +598,7 @@ export default function DashboardFilterModal({ open, onClose, value, onApply }: 
         {/* Participante */}
         <Box>
           <SectionLabel icon={Person} label="Participante" color="#06b6d4" />
-          <AvatarSelectRow
-            users={participantes}
-            selectedId={draft.participanteId}
-            onSelect={(id) => setDraft((prev) => ({ ...prev, participanteId: id }))}
-            color="#06b6d4"
-          />
+          <AvatarSelectRow users={participantes} selectedId={draft.participanteId} onSelect={(id) => setDraft((prev) => ({ ...prev, participanteId: id }))} color="#06b6d4" />
         </Box>
       </DialogContent>
 
@@ -606,10 +606,8 @@ export default function DashboardFilterModal({ open, onClose, value, onApply }: 
       <Box
         sx={{
           px: 2.5, py: 2,
-          borderTop: "1px solid",
-          borderColor: divC,
-          display: "flex", alignItems: "center", justifyContent: "space-between",
-          gap: 1.5,
+          borderTop: "1px solid", borderColor: divC,
+          display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1.5,
           bgcolor: isDark ? "rgba(255,255,255,0.02)" : "rgba(0,0,0,0.015)",
         }}
       >
@@ -627,7 +625,6 @@ export default function DashboardFilterModal({ open, onClose, value, onApply }: 
         >
           Limpar tudo
         </Button>
-
         <Button
           variant="contained"
           size="small"

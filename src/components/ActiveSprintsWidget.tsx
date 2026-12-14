@@ -19,11 +19,12 @@ interface ActiveSprint {
 interface ActiveSprintsWidgetProps {
   teamIds?: string[]
   strategicFilter?: 'all' | 'yes' | 'no'
+  extraProjectIds?: string[] | null
 }
 
 const ITEMS_PER_PAGE = 2
 
-export default function ActiveSprintsWidget({ teamIds = [], strategicFilter = 'all' }: ActiveSprintsWidgetProps = {}) {
+export default function ActiveSprintsWidget({ teamIds = [], strategicFilter = 'all', extraProjectIds = null }: ActiveSprintsWidgetProps = {}) {
   const theme = useTheme()
   const isDarkMode = theme.palette.mode === 'dark'
   const [loading, setLoading] = useState(true)
@@ -41,11 +42,20 @@ export default function ActiveSprintsWidget({ teamIds = [], strategicFilter = 'a
   useEffect(() => {
     setCurrentPage(1)
     fetchActiveSprints()
-  }, [JSON.stringify(teamIds), strategicFilter])
+  }, [JSON.stringify(teamIds), strategicFilter, JSON.stringify(extraProjectIds)])
 
   const fetchActiveSprints = async () => {
     try {
       setLoading(true)
+
+      // Short-circuit when extra filter resolves to empty set
+      if (extraProjectIds !== null && extraProjectIds.length === 0) {
+        setTotalCount(0)
+        setActiveSprints([])
+        setDaysRemaining(0)
+        setLoading(false)
+        return
+      }
 
       // Fetch active sprints, optionally scoped to a team and/or strategic filter
       let sprintsQuery = supabase
@@ -56,6 +66,11 @@ export default function ActiveSprintsWidget({ teamIds = [], strategicFilter = 'a
 
       if (teamIds.length > 0) {
         sprintsQuery = sprintsQuery.in('team_id', teamIds)
+      }
+
+      // Apply extra project IDs from dashboard filters
+      if (extraProjectIds !== null) {
+        sprintsQuery = sprintsQuery.in('project_id', extraProjectIds)
       }
 
       if (strategicFilter !== 'all') {

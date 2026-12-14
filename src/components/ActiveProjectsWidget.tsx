@@ -19,11 +19,14 @@ interface ActiveProject {
 interface ActiveProjectsWidgetProps {
   teamIds?: string[]
   strategicFilter?: 'all' | 'yes' | 'no'
+  /** Pre-resolved project IDs from dashboard-level filters (name/status/responsável/participante).
+   *  null = no extra restriction. [] = nothing should match. */
+  extraProjectIds?: string[] | null
 }
 
 const ITEMS_PER_PAGE = 2
 
-export default function ActiveProjectsWidget({ teamIds = [], strategicFilter = 'all' }: ActiveProjectsWidgetProps = {}) {
+export default function ActiveProjectsWidget({ teamIds = [], strategicFilter = 'all', extraProjectIds = null }: ActiveProjectsWidgetProps = {}) {
   const theme = useTheme()
   const isDarkMode = theme.palette.mode === 'dark'
   const [loading, setLoading] = useState(true)
@@ -41,7 +44,7 @@ export default function ActiveProjectsWidget({ teamIds = [], strategicFilter = '
   useEffect(() => {
     setCurrentPage(1)
     fetchActiveProjects()
-  }, [JSON.stringify(teamIds), strategicFilter])
+  }, [JSON.stringify(teamIds), strategicFilter, JSON.stringify(extraProjectIds)])
 
   const fetchActiveProjects = async () => {
     try {
@@ -87,6 +90,18 @@ export default function ActiveProjectsWidget({ teamIds = [], strategicFilter = '
           setLoading(false)
           return
         }
+      }
+
+      // Apply extra project-level filter (name/status/responsável/participante from dashboard)
+      if (extraProjectIds !== null) {
+        if (extraProjectIds.length === 0) {
+          setActiveProjects([])
+          setTotalCount(0)
+          setOnTimeCount(0)
+          setLoading(false)
+          return
+        }
+        projectQuery = projectQuery.in('id', extraProjectIds)
       }
 
       const { data: projects, error: projectsError } = await projectQuery

@@ -21,6 +21,7 @@ import {
   AddTask,
   DirectionsRun,
   FolderOpen,
+  TuneRounded,
 } from "@mui/icons-material";
 import {
   PieChart,
@@ -44,9 +45,11 @@ import {
   WidgetCustomizationModal,
   TeamMemberDetailModal,
   TasksByStatusModal,
-  TeamFilter,
-  StrategicFilter,
+  DashboardFilterModal,
+  initialDashboardFilters,
+  countActiveFilters,
 } from "@/components/dashboard";
+import type { DashboardFilters } from "@/components/dashboard";
 import type { StrategicValue } from "@/components/dashboard";
 import { IOSWidget } from "@/components/ui";
 import { useAuth } from "@/contexts/AuthContext";
@@ -256,8 +259,8 @@ export default function Dashboard() {
     color: string;
   } | null>(null);
   const [statusModalOpen, setStatusModalOpen] = useState(false);
-  const [selectedTeamIds, setSelectedTeamIds] = useState<string[]>([]);
-  const [selectedStrategic, setSelectedStrategic] = useState<StrategicValue>("all");
+  const [dashboardFilters, setDashboardFilters] = useState<DashboardFilters>(initialDashboardFilters);
+  const [filterModalOpen, setFilterModalOpen] = useState(false);
 
   const totalActivitiesPages = Math.ceil(
     recentActivities.length / ACTIVITIES_PER_PAGE,
@@ -305,8 +308,8 @@ export default function Dashboard() {
   }, [user]);
 
   useEffect(() => {
-    fetchDashboardData(selectedTeamIds, selectedStrategic);
-  }, [JSON.stringify(selectedTeamIds), selectedStrategic]);
+    fetchDashboardData(dashboardFilters);
+  }, [JSON.stringify(dashboardFilters)]);
 
   const EMPTY_ID = "00000000-0000-0000-0000-000000000000";
 
@@ -387,19 +390,87 @@ export default function Dashboard() {
       : query.in("id", [EMPTY_ID]);
   };
 
+  /**
+   * Resolve project IDs from the name/status/responsável/participante filters.
+   * Returns null when none of those filters are active (= no restriction).
+   */
+  const resolveProjectLevelFilter = async (
+    filters: DashboardFilters,
+  ): Promise<Set<string> | null> => {
+    const hasFilter =
+      filters.projectName ||
+      filters.status.length > 0 ||
+      filters.responsavelId ||
+      filters.participanteId;
+    if (!hasFilter) return null;
+
+    let ids: Set<string> | null = null;
+
+    // Name + status (single Supabase query)
+    if (filters.projectName || filters.status.length > 0) {
+      let q = supabase.from("projects").select("id");
+      if (filters.projectName) q = (q as any).ilike("name", `%${filters.projectName}%`);
+      if (filters.status.length > 0) q = q.in("status", filters.status);
+      const { data } = await q;
+      ids = new Set((data || []).map((p: any) => p.id));
+    }
+
+    // Responsável filter
+    if (filters.responsavelId) {
+      const { data } = await supabase
+        .from("project_members")
+        .select("project_id")
+        .eq("role", "responsavel")
+        .eq("user_id", filters.responsavelId);
+      const respSet = new Set((data || []).map((r: any) => r.project_id));
+      ids = ids ? new Set([...ids].filter((id) => respSet.has(id))) : respSet;
+    }
+
+    // Participante filter
+    if (filters.participanteId) {
+      const { data } = await supabase
+        .from("project_members")
+        .select("project_id")
+        .eq("user_id", filters.participanteId);
+      const partSet = new Set((data || []).map((r: any) => r.project_id));
+      ids = ids ? new Set([...ids].filter((id) => partSet.has(id))) : partSet;
+    }
+
+    return ids;
+  };
+
   const fetchDashboardData = async (
-    teamIds: string[] = [],
-    strategic: StrategicValue = "all",
+    filters: DashboardFilters = initialDashboardFilters,
   ) => {
+    const teamIds = filters.teamIds;
+    const strategic = filters.strategic;
+
     try {
       setLoading(true);
 
       const strategicScope = await resolveStrategicScope(strategic);
-      const sprintIds = await resolveSprintIds(teamIds, strategicScope);
+      const projectLevelIds = await resolveProjectLevelFilter(filters);
 
-      // "Não" without a team filter: also include tasks with no sprint at all
-      // (tasks not in any sprint are not part of any strategic project)
-      const includeNullSprintTasks = strategicScope?.includeNull === true && teamIds.length === 0;
+      // Merge strategic scope + project-level filter into one final scope
+      let mergedScope = strategicScope;
+      if (projectLevelIds !== null) {
+        if (strategicScope === null) {
+          mergedScope = { ids: [...projectLevelIds], includeNull: false };
+        } else {
+          mergedScope = {
+            ids: strategicScope.ids.filter((id) => projectLevelIds.has(id)),
+            includeNull: false, // specific project filter disables null-sprint fallback
+          };
+        }
+      }
+
+      const sprintIds = await resolveSprintIds(teamIds, mergedScope);
+
+      // Include null-sprint tasks only when strategic="no", no team filter, and no project-level filter
+      const includeNullSprintTasks =
+        strategicScope?.includeNull === true &&
+        teamIds.length === 0 &&
+        projectLevelIds === null;
 
       // Fetch tasks
       let tasksQuery = supabase
@@ -434,9 +505,9 @@ export default function Dashboard() {
 
       setTaskStats(stats);
 
-      // Fetch project stats (scoped to strategic filter and/or teams)
+      // Fetch project stats (scoped to merged filter)
       let projectsQuery = supabase.from("projects").select("id, status");
-      projectsQuery = applyStrategicToProjects(projectsQuery, strategicScope);
+      projectsQuery = applyStrategicToProjects(projectsQuery, mergedScope);
       if (teamIds.length > 0) {
         // Union of: projects via sprints + projects explicitly linked via project_teams
         const [{ data: sprintProjects }, { data: ptProjects }] = await Promise.all([
@@ -548,7 +619,7 @@ export default function Dashboard() {
           activitySprintsQuery = activitySprintsQuery.in("id", [EMPTY_ID]);
         }
       }
-      activityProjectsQuery = applyStrategicToProjects(activityProjectsQuery, strategicScope);
+      activityProjectsQuery = applyStrategicToProjects(activityProjectsQuery, mergedScope);
       const [tasksRes, sprintsRes2, projectsRes2] = await Promise.all([
         activityTasksQuery,
         activitySprintsQuery,
@@ -635,9 +706,10 @@ export default function Dashboard() {
   // Fetch productivity data based on selected period
   const fetchProductivityData = async (
     period: ProductivityPeriod,
-    teamIds: string[] = [],
-    strategic: StrategicValue = "all",
+    filters: DashboardFilters = initialDashboardFilters,
   ) => {
+    const teamIds = filters.teamIds;
+    const strategic = filters.strategic;
     setProductivityLoading(true);
     try {
       const now = new Date();
@@ -840,10 +912,25 @@ export default function Dashboard() {
           break;
       }
 
-      // Fetch tasks for the entire period (scoped to teams and/or strategic filter)
+      // Fetch tasks for the entire period (scoped to teams and/or filters)
       const prodScope = await resolveStrategicScope(strategic);
-      const prodSprintIds = await resolveSprintIds(teamIds, prodScope);
-      const includeNullSprintTasks = prodScope?.includeNull === true && teamIds.length === 0;
+      const prodProjectLevelIds = await resolveProjectLevelFilter(filters);
+      let prodMergedScope = prodScope;
+      if (prodProjectLevelIds !== null) {
+        if (prodScope === null) {
+          prodMergedScope = { ids: [...prodProjectLevelIds], includeNull: false };
+        } else {
+          prodMergedScope = {
+            ids: prodScope.ids.filter((id) => prodProjectLevelIds.has(id)),
+            includeNull: false,
+          };
+        }
+      }
+      const prodSprintIds = await resolveSprintIds(teamIds, prodMergedScope);
+      const includeNullSprintTasks =
+        prodScope?.includeNull === true &&
+        teamIds.length === 0 &&
+        prodProjectLevelIds === null;
 
       let prodQuery = supabase
         .from("tasks")
@@ -891,10 +978,10 @@ export default function Dashboard() {
     }
   };
 
-  // Fetch productivity data when period, teams, or strategic filter changes
+  // Fetch productivity data when period or filters change
   useEffect(() => {
-    fetchProductivityData(productivityPeriod, selectedTeamIds, selectedStrategic);
-  }, [productivityPeriod, JSON.stringify(selectedTeamIds), selectedStrategic]);
+    fetchProductivityData(productivityPeriod, dashboardFilters);
+  }, [productivityPeriod, JSON.stringify(dashboardFilters)]);
 
   const formatTimeAgo = (dateString: string) => {
     const date = new Date(dateString);
@@ -959,11 +1046,11 @@ export default function Dashboard() {
     // Component-based widgets — receive teamId so they react to the filter
     switch (type) {
       case "activeProjects":
-        return <ActiveProjectsWidget teamIds={selectedTeamIds} strategicFilter={selectedStrategic} />;
+        return <ActiveProjectsWidget teamIds={dashboardFilters.teamIds} strategicFilter={dashboardFilters.strategic} />;
       case "activeSprints":
-        return <ActiveSprintsWidget teamIds={selectedTeamIds} strategicFilter={selectedStrategic} />;
+        return <ActiveSprintsWidget teamIds={dashboardFilters.teamIds} strategicFilter={dashboardFilters.strategic} />;
       case "actionLatency":
-        return <ActionLatencyWidget teamIds={selectedTeamIds} strategicFilter={selectedStrategic} />;
+        return <ActionLatencyWidget teamIds={dashboardFilters.teamIds} strategicFilter={dashboardFilters.strategic} />;
       default:
         break;
     }
@@ -1967,7 +2054,7 @@ export default function Dashboard() {
             gap: { xs: 1.5, md: 0 },
           }}
         >
-          {/* Filters — left on desktop, below heading on mobile */}
+          {/* Filter button — left on desktop, below heading on mobile */}
           <Box
             sx={{
               gridArea: "filters",
@@ -1975,21 +2062,68 @@ export default function Dashboard() {
               gap: 1,
               alignItems: "center",
               justifyContent: { xs: "center", md: "flex-start" },
-              flexWrap: "wrap",
             }}
           >
-            <TeamFilter
-              value={selectedTeamIds}
-              onChange={(ids) => {
-                setSelectedTeamIds(ids);
-                setActivitiesPage(1);
-                setTeamWorkloadPage(1);
-              }}
-            />
-            <StrategicFilter
-              value={selectedStrategic}
-              onChange={setSelectedStrategic}
-            />
+            {(() => {
+              const activeCount = countActiveFilters(dashboardFilters);
+              const isDark = muiTheme.palette.mode === "dark";
+              return (
+                <Box
+                  onClick={() => setFilterModalOpen(true)}
+                  sx={{
+                    display: "inline-flex", alignItems: "center", gap: 0.75,
+                    px: 1.5, py: 0.75, borderRadius: 99, cursor: "pointer",
+                    userSelect: "none",
+                    bgcolor: activeCount > 0
+                      ? "rgba(99,102,241,0.1)"
+                      : isDark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.04)",
+                    border: "1px solid",
+                    borderColor: activeCount > 0
+                      ? "rgba(99,102,241,0.4)"
+                      : "transparent",
+                    transition: "all 0.18s ease",
+                    "&:hover": {
+                      bgcolor: activeCount > 0
+                        ? "rgba(99,102,241,0.15)"
+                        : isDark ? "rgba(255,255,255,0.10)" : "rgba(0,0,0,0.07)",
+                    },
+                  }}
+                >
+                  <TuneRounded
+                    sx={{
+                      fontSize: 15,
+                      color: activeCount > 0 ? "#6366f1" : "text.disabled",
+                      flexShrink: 0,
+                    }}
+                  />
+                  <Typography
+                    variant="caption"
+                    sx={{
+                      fontWeight: activeCount > 0 ? 600 : 500,
+                      color: activeCount > 0 ? "#6366f1" : "text.secondary",
+                      letterSpacing: "0.01em",
+                      lineHeight: 1,
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {activeCount > 0 ? `Filtros (${activeCount})` : "Filtros"}
+                  </Typography>
+                  {activeCount > 0 && (
+                    <Box
+                      sx={{
+                        minWidth: 18, height: 18, borderRadius: 99,
+                        bgcolor: "#6366f1", color: "white",
+                        fontSize: "0.65rem", fontWeight: 700,
+                        display: "flex", alignItems: "center", justifyContent: "center",
+                        px: 0.5, flexShrink: 0,
+                      }}
+                    >
+                      {activeCount}
+                    </Box>
+                  )}
+                </Box>
+              );
+            })()}
           </Box>
 
           {/* Heading — always centered */}
@@ -2083,6 +2217,17 @@ export default function Dashboard() {
       <WidgetCustomizationModal
         open={customizeModalOpen}
         onClose={() => setCustomizeModalOpen(false)}
+      />
+
+      <DashboardFilterModal
+        open={filterModalOpen}
+        onClose={() => setFilterModalOpen(false)}
+        value={dashboardFilters}
+        onApply={(f) => {
+          setDashboardFilters(f);
+          setActivitiesPage(1);
+          setTeamWorkloadPage(1);
+        }}
       />
 
       <TeamMemberDetailModal

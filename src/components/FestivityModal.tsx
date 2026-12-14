@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect } from "react";
 import {
   Dialog,
   Box,
@@ -10,6 +10,7 @@ import {
 import { Close } from "@mui/icons-material";
 import { TransitionProps } from "@mui/material/transitions";
 import { type Festivity } from "@/config/festivities";
+import { playFestivitySound } from "@/lib/festivitiesAudio";
 
 const Transition = React.forwardRef(function Transition(
   props: TransitionProps & { children: React.ReactElement<any, any> },
@@ -120,6 +121,13 @@ interface FestivityModalProps {
 }
 
 export default function FestivityModal({ festivity, open, onClose }: FestivityModalProps) {
+  // Play the holiday's contextual sound each time the modal opens
+  useEffect(() => {
+    if (open && festivity) {
+      playFestivitySound(festivity);
+    }
+  }, [open, festivity]);
+
   if (!festivity) return null;
 
   const daysLeft = getDaysLeft(festivity.targetDate);

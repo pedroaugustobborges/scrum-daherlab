@@ -1,0 +1,491 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Organic Sound Effects (v3)</title>
+    <style>
+      body {
+        font-family:
+          -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        background-color: #0b1120;
+        color: #f8fafc;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        min-height: 100vh;
+        margin: 0;
+        padding: 24px;
+        box-sizing: border-box;
+      }
+      .container {
+        max-width: 680px;
+        width: 100%;
+        background: #162032;
+        border: 1px solid #293548;
+        border-radius: 16px;
+        padding: 28px;
+        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4);
+      }
+      h1 {
+        margin: 0 0 8px 0;
+        font-size: 1.4rem;
+        font-weight: 600;
+      }
+      p {
+        margin: 0 0 24px 0;
+        color: #94a3b8;
+        font-size: 0.95rem;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+        gap: 12px;
+      }
+      button {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 4px;
+        padding: 14px 16px;
+        background: #0f172a;
+        color: #f8fafc;
+        border: 1px solid #293548;
+        border-radius: 10px;
+        cursor: pointer;
+        transition: all 0.15s ease;
+        text-align: left;
+      }
+      button:hover {
+        background: #1d4ed8;
+        border-color: #3b82f6;
+        transform: translateY(-1px);
+      }
+      button:active {
+        transform: translateY(0);
+      }
+      .title {
+        font-weight: 600;
+        font-size: 1rem;
+      }
+      .subtitle {
+        font-size: 0.8rem;
+        color: #94a3b8;
+      }
+      button:hover .subtitle {
+        color: #dbeafe;
+      }
+      .status {
+        margin-top: 20px;
+        font-size: 0.85rem;
+        color: #38bdf8;
+        min-height: 1.2em;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h1>Efeitos Sonoros Orgânicos (v3)</h1>
+      <p>
+        Síntese física (Karplus-Strong, FM e Reverb acústico) sem arquivos
+        externos.
+      </p>
+      <div class="grid" id="sound-grid"></div>
+      <div class="status" id="status"></div>
+    </div>
+
+    <script>
+      // ── Master Audio Engine with Acoustic Reverb & Compressor ──
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+
+      // Master limiter/compressor to glue sounds together warmly
+      const masterComp = ctx.createDynamicsCompressor();
+      masterComp.threshold.value = -14;
+      masterComp.knee.value = 18;
+      masterComp.ratio.value = 4;
+      masterComp.attack.value = 0.005;
+      masterComp.release.value = 0.25;
+      masterComp.connect(ctx.destination);
+
+      // Procedural Impulse Response for natural room/outdoor space
+      function createReverb(duration = 1.6, decay = 2.8) {
+        const length = ctx.sampleRate * duration;
+        const impulse = ctx.createBuffer(2, length, ctx.sampleRate);
+        for (let c = 0; c < 2; c++) {
+          const channel = impulse.getChannelData(c);
+          for (let i = 0; i < length; i++) {
+            channel[i] =
+              (Math.random() * 2 - 1) * Math.pow(1 - i / length, decay);
+          }
+        }
+        const convolver = ctx.createConvolver();
+        convolver.buffer = impulse;
+        return convolver;
+      }
+
+      const roomReverb = createReverb(1.4, 3.0);
+      const reverbGain = ctx.createGain();
+      reverbGain.gain.value = 0.28;
+      roomReverb.connect(reverbGain);
+      reverbGain.connect(masterComp);
+
+      function routeToMaster(node, wetAmount = 0.25) {
+        node.connect(masterComp);
+        if (wetAmount > 0) {
+          const send = ctx.createGain();
+          send.gain.value = wetAmount;
+          node.connect(send);
+          send.connect(roomReverb);
+        }
+      }
+
+      // ── Organic Synthesis Models ───────────────────────────────
+
+      // 1. Karplus-Strong Physical String Model (Acoustic string & berimbau)
+      function pluckedString(
+        start,
+        freq,
+        dur,
+        vol = 0.5,
+        damping = 0.992,
+        brightness = 2400,
+      ) {
+        const sampleRate = ctx.sampleRate;
+        const period = Math.round(sampleRate / freq);
+        const totalSamples = Math.ceil(sampleRate * dur);
+        const buf = ctx.createBuffer(1, totalSamples, sampleRate);
+        const data = buf.getChannelData(0);
+
+        // Initial pluck burst (filtered noise)
+        const ring = new Float32Array(period);
+        for (let i = 0; i < period; i++) {
+          ring[i] = Math.random() * 2 - 1;
+        }
+
+        let ptr = 0;
+        for (let i = 0; i < totalSamples; i++) {
+          const nextPtr = (ptr + 1) % period;
+          // Moving average lowpass filter simulates string energy loss
+          const avg = 0.5 * (ring[ptr] + ring[nextPtr]) * damping;
+          ring[ptr] = avg;
+          data[i] = avg;
+          ptr = nextPtr;
+        }
+
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = "lowpass";
+        filter.frequency.setValueAtTime(brightness, start);
+        filter.frequency.exponentialRampToValueAtTime(400, start + dur);
+
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(vol, start);
+        gain.gain.setValueAtTime(vol, start + dur * 0.75);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+
+        src.connect(filter);
+        filter.connect(gain);
+        routeToMaster(gain, 0.35);
+        src.start(start);
+      }
+
+      // 2. Warm Brass / Reed Formant Voice (Hino Nacional & Sanfona)
+      function warmBrass(start, freq, dur, vol = 0.25, isAccordion = false) {
+        const osc1 = ctx.createOscillator();
+        const osc2 = ctx.createOscillator();
+        osc1.type = "sawtooth";
+        osc2.type = "sawtooth";
+
+        // Slight human detune / musette beat
+        osc1.frequency.setValueAtTime(freq * 0.997, start);
+        osc2.frequency.setValueAtTime(
+          freq * (isAccordion ? 1.005 : 1.002),
+          start,
+        );
+
+        // Brass lip-swell pitch bend on attack
+        if (!isAccordion) {
+          osc1.frequency.setValueAtTime(freq * 0.96, start);
+          osc1.frequency.exponentialRampToValueAtTime(freq, start + 0.045);
+        }
+
+        // Lowpass filter opens with breath pressure (removes harsh digital buzz)
+        const filter = ctx.createBiquadFilter();
+        filter.type = "lowpass";
+        filter.Q.value = isAccordion ? 1.2 : 2.0;
+        filter.frequency.setValueAtTime(350, start);
+        filter.frequency.exponentialRampToValueAtTime(
+          isAccordion ? 2200 : 1850,
+          start + 0.07,
+        );
+        filter.frequency.exponentialRampToValueAtTime(950, start + dur);
+
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.001, start);
+        gain.gain.linearRampToValueAtTime(vol, start + 0.05);
+        gain.gain.setValueAtTime(vol * 0.85, start + dur * 0.7);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+
+        osc1.connect(filter);
+        osc2.connect(filter);
+        filter.connect(gain);
+        routeToMaster(gain, 0.4);
+
+        osc1.start(start);
+        osc2.start(start);
+        osc1.stop(start + dur + 0.04);
+        osc2.stop(start + dur + 0.04);
+      }
+
+      // 3. Organic Skin Drum (Zabumba / Surdo / Atabaque)
+      function skinDrum(start, pitch, dur, vol = 0.65, slap = false) {
+        const osc = ctx.createOscillator();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(pitch * 1.65, start);
+        osc.frequency.exponentialRampToValueAtTime(pitch, start + 0.045);
+        osc.frequency.exponentialRampToValueAtTime(pitch * 0.82, start + dur);
+
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(vol, start);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+
+        osc.connect(gain);
+        routeToMaster(gain, 0.25);
+        osc.start(start);
+        osc.stop(start + dur + 0.03);
+
+        // Acoustic beater/hand skin transient
+        noiseBurst(
+          start,
+          slap ? 0.06 : 0.025,
+          slap ? vol * 0.65 : vol * 0.25,
+          "bandpass",
+          slap ? 1400 : 600,
+          1.5,
+        );
+      }
+
+      // 4. Shaped Organic Noise Burst (Triangles, Shakers, Crunches, Fireworks)
+      function noiseBurst(
+        start,
+        dur,
+        vol = 0.4,
+        type = "bandpass",
+        freq = 1200,
+        q = 1.5,
+        endFreq = null,
+      ) {
+        const len = Math.ceil(ctx.sampleRate * dur);
+        const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) {
+          d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.2);
+        }
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = type;
+        filter.frequency.setValueAtTime(freq, start);
+        if (endFreq) {
+          filter.frequency.exponentialRampToValueAtTime(endFreq, start + dur);
+        }
+        filter.Q.value = q;
+
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(vol, start);
+
+        src.connect(filter);
+        filter.connect(gain);
+        routeToMaster(gain, 0.35);
+        src.start(start);
+      }
+
+      // 5. FM Metallic Bell / Chime (Consciência Negra / Natal)
+      function fmBell(start, freq, dur, vol = 0.25) {
+        const carrier = ctx.createOscillator();
+        const mod = ctx.createOscillator();
+        const modGain = ctx.createGain();
+        const outGain = ctx.createGain();
+
+        carrier.type = "sine";
+        mod.type = "sine";
+        carrier.frequency.setValueAtTime(freq, start);
+        // Inharmonic ratio (1 : 2.756) produces genuine bell partials
+        mod.frequency.setValueAtTime(freq * 2.756, start);
+
+        modGain.gain.setValueAtTime(freq * 1.8, start);
+        modGain.gain.exponentialRampToValueAtTime(1, start + dur * 0.45);
+
+        outGain.gain.setValueAtTime(0.001, start);
+        outGain.gain.linearRampToValueAtTime(vol, start + 0.01);
+        outGain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+
+        mod.connect(modGain);
+        modGain.connect(carrier.frequency);
+        carrier.connect(outGain);
+        routeToMaster(outGain, 0.5);
+
+        carrier.start(start);
+        mod.start(start);
+        carrier.stop(start + dur + 0.05);
+        mod.stop(start + dur + 0.05);
+      }
+
+      // ── Sound Definitions ─────────────────────────────────────
+      const sounds = {
+        // Kept original (approved)
+        brasil: () => {
+          const a = new Audio("public/brasil.mpeg");
+          a.volume = 0.5;
+          return a.play();
+        },
+
+        // Festa Junina: Real Xote/Baião rhythm (Zabumba + Triângulo + Sanfona)
+        forro: () => {
+          const t = ctx.currentTime;
+          const step = 0.145; // Authentic xote swing tempo
+
+          for (let bar = 0; bar < 2; bar++) {
+            const b = t + bar * (step * 8);
+            // Zabumba: deep skin boom on 1 & 4, sharp bacalhau slap on 3
+            skinDrum(b + 0 * step, 62, 0.32, 0.75, false);
+            skinDrum(b + 2 * step, 140, 0.12, 0.45, true); // bacalhau stick slap
+            skinDrum(b + 3 * step, 66, 0.28, 0.7, false);
+            skinDrum(b + 4 * step, 62, 0.32, 0.75, false);
+            skinDrum(b + 6 * step, 140, 0.12, 0.45, true);
+            skinDrum(b + 7 * step, 66, 0.28, 0.7, false);
+
+            // Metallic Triângulo: closed damped hits vs open shimmering ring
+            [0, 1, 2, 3, 4, 5, 6, 7].forEach((s) => {
+              const isOpen = s === 2 || s === 6;
+              fmBell(
+                b + s * step,
+                4186,
+                isOpen ? 0.28 : 0.045,
+                isOpen ? 0.14 : 0.06,
+              );
+            });
+          }
+
+          // Warm Sanfona (Accordion) Baião phrase
+          const notes = [
+            [392.0, 0.0, 0.24], // G4
+            [440.0, 0.29, 0.24], // A4
+            [493.88, 0.58, 0.45], // B4
+            [587.33, 1.16, 0.38], // D5
+            [587.33, 1.6, 0.24], // D5
+            [493.88, 1.89, 0.24], // B4
+            [523.25, 2.18, 0.55], // C5
+          ];
+          notes.forEach(([f, d, dur]) => warmBrass(t + d, f, dur, 0.22, true));
+        },
+
+        // Independência do Brasil: Hino Nacional Brasileiro — arquivo de áudio
+        fanfare: () => {
+          const a = new Audio("public/hino.mp3");
+          a.volume = 0.5;
+          return a.play();
+        },
+
+        // Consciência Negra: arquivo de áudio
+        bells: () => {
+          const a = new Audio("public/zumbi.mp3");
+          a.volume = 0.5;
+          return a.play();
+        },
+
+        // Kept original (approved)
+        jingle: () => {
+          const t = ctx.currentTime;
+          [
+            [659, 0],
+            [659, 0.22],
+            [659, 0.44],
+            [659, 0.78],
+            [659, 1],
+            [659, 1.22],
+            [659, 1.56],
+            [784, 1.78],
+            [523, 2],
+            [587, 2.22],
+            [659, 2.44],
+          ].forEach(([f, d]) => {
+            const o = ctx.createOscillator(),
+              g = ctx.createGain();
+            o.connect(g);
+            g.connect(ctx.destination);
+            o.type = "triangle";
+            o.frequency.setValueAtTime(f, t + d);
+            g.gain.setValueAtTime(0, t + d);
+            g.gain.linearRampToValueAtTime(0.3, t + d + 0.02);
+            g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.26);
+            o.start(t + d);
+            o.stop(t + d + 0.31);
+          });
+        },
+
+        // Ano Novo: Fogos de artifício — arquivo de áudio
+        newyear: () => {
+          const a = new Audio("public/fireworks.mp3");
+          a.volume = 0.5;
+          return a.play();
+        },
+
+        // Carnaval: Taj Mahal (Jorge Ben Jor) — arquivo de áudio
+        samba: () => {
+          const a = new Audio("public/samba.mp3");
+          a.volume = 0.5;
+          return a.play();
+        },
+
+        // Páscoa: arquivo de áudio
+        pascoa: () => {
+          const a = new Audio("public/coelhinho.mp3");
+          a.volume = 0.5;
+          return a.play();
+        },
+      };
+
+      const labels = {
+        brasil: "Copa do Mundo / Copa Feminina (original mantido)",
+        forro: "Festa Junina (Zabumba, Triângulo e Sanfona)",
+        fanfare: "Independência do Brasil (Hino — /hino.mp3)",
+        bells: "Consciência Negra (Zumbi — /zumbi.mp3)",
+        jingle: "Natal (original mantido)",
+        newyear: "Ano Novo (Fogos — /fireworks.mp3)",
+        samba: "Carnaval (Taj Mahal — /samba.mp3)",
+        pascoa: "Páscoa (Coelhinho — /coelhinho.mp3)",
+      };
+
+      // ── Render buttons ────────────────────────────────────────
+      const grid = document.getElementById("sound-grid");
+      const status = document.getElementById("status");
+
+      Object.keys(sounds).forEach((key) => {
+        const btn = document.createElement("button");
+        btn.innerHTML = `<span class="title">▶ ${key}</span><span class="subtitle">${labels[key]}</span>`;
+        btn.addEventListener("click", async () => {
+          if (ctx.state === "suspended") {
+            await ctx.resume();
+          }
+          status.textContent = `Tocando: sounds.${key}()`;
+          try {
+            const result = sounds[key]();
+            if (result && typeof result.catch === "function") {
+              result.catch(() => {
+                status.textContent = `Arquivo /brasil.mpeg não encontrado na mesma pasta.`;
+              });
+            }
+          } catch (err) {
+            status.textContent = `Erro ao tocar ${key}: ${err.message}`;
+          }
+        });
+        grid.appendChild(btn);
+      });
+    </script>
+  </body>
+</html>

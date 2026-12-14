@@ -21,6 +21,8 @@ import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/contexts/AuthContext'
 import confetti from 'canvas-confetti'
 import { useTaskMilestone } from '@/hooks/useTaskMilestone'
+import { getActiveFestivity } from '@/config/festivities'
+import { playFestivitySound } from '@/lib/festivitiesAudio'
 
 interface Sprint {
   id: string
@@ -121,12 +123,18 @@ export default function KanbanBoard({ stories, onRefresh, onDeleteStory, current
     const animationEnd = Date.now() + duration
     const defaults = { startVelocity: 30, spread: 360, ticks: 60, zIndex: 9999 }
 
-    // Play celebration sound
-    const audio = new Audio('/brasil.mpeg')
-    audio.volume = 0.5
-    audio.play().catch((error) => {
-      console.log('Audio playback failed:', error)
-    })
+    // Play celebration sound — uses the active festivity's sound if one is set,
+    // otherwise falls back to the default brasil.mpeg cheer.
+    const activeFestivity = getActiveFestivity()
+    if (activeFestivity) {
+      playFestivitySound(activeFestivity)
+    } else {
+      const audio = new Audio('/brasil.mpeg')
+      audio.volume = 0.5
+      audio.play().catch((error) => {
+        console.log('Audio playback failed:', error)
+      })
+    }
 
     const randomInRange = (min: number, max: number) => {
       return Math.random() * (max - min) + min

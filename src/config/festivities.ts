@@ -34,6 +34,13 @@ export interface Festivity {
   /** Shown next to "Ada" in the modal header */
   adaExpression: string;
   animationType: AnimationType;
+  /**
+   * Optional audio file path (relative to /public) played when the
+   * festivity modal opens and when a task is completed during this festivity.
+   * If omitted, a synthesised sound is generated via Web Audio API.
+   * See src/lib/festivitiesAudio.ts for the full dispatch logic.
+   */
+  soundFile?: string;
 }
 
 // ----------------------------------------------------------
@@ -55,6 +62,7 @@ const WORLD_CUP_2026: Festivity = {
   gradientEnd: "#FFDF00",
   adaExpression: "em clima de",
   animationType: "bounce",
+  soundFile: "/brasil.mpeg",
 };
 
 // ----------------------------------------------------------
@@ -76,6 +84,7 @@ const BRASIL_X_MARROCOS: Festivity = {
   gradientEnd: "#FFDF00",
   adaExpression: "⚽",
   animationType: "bounce",
+  soundFile: "/brasil.mpeg",
 };
 
 const BRASIL_X_HAITI: Festivity = {
@@ -94,6 +103,7 @@ const BRASIL_X_HAITI: Festivity = {
   gradientEnd: "#FFDF00",
   adaExpression: "⚽",
   animationType: "bounce",
+  soundFile: "/brasil.mpeg",
 };
 
 const BRASIL_X_ESCOCIA: Festivity = {
@@ -112,6 +122,7 @@ const BRASIL_X_ESCOCIA: Festivity = {
   gradientEnd: "#FFDF00",
   adaExpression: "⚽",
   animationType: "bounce",
+  soundFile: "/brasil.mpeg",
 };
 
 // ----------------------------------------------------------
@@ -154,6 +165,7 @@ const INDEPENDENCIA_2026: Festivity = {
   gradientEnd: "#CA8A04",
   adaExpression: "🇧🇷",
   animationType: "fall",
+  soundFile: "/hino.mp3",
 };
 
 // ----------------------------------------------------------
@@ -174,6 +186,7 @@ const CONSCIENCIA_NEGRA_2026: Festivity = {
   gradientEnd: "#16A34A",
   adaExpression: "✊",
   animationType: "fall",
+  soundFile: "/zumbi.mp3",
 };
 
 // ----------------------------------------------------------
@@ -214,6 +227,7 @@ const NEW_YEAR_2027: Festivity = {
   gradientEnd: "#E94560",
   adaExpression: "🎊",
   animationType: "fall",
+  soundFile: "/fireworks.mp3",
 };
 
 // ----------------------------------------------------------
@@ -234,6 +248,7 @@ const CARNAVAL_2027: Festivity = {
   gradientEnd: "#F59E0B",
   adaExpression: "🥁",
   animationType: "bounce",
+  soundFile: "/samba.mp3",
 };
 
 // ----------------------------------------------------------
@@ -254,6 +269,141 @@ const PASCOA_2027: Festivity = {
   gradientEnd: "#A855F7",
   adaExpression: "🍫",
   animationType: "bounce",
+  soundFile: "/coelhinho.mp3",
+};
+
+// ----------------------------------------------------------
+// Copa do Mundo Feminina 2027 — hosted in Brazil
+// Opening ceremony: 24 jul 2027  |  Final: 22 ago 2027
+// ----------------------------------------------------------
+const COPA_FEMININA_2027: Festivity = {
+  id: "copa-feminina-2027",
+  name: "Copa do Mundo Feminina 2027 ⚽🌸",
+  badgeEmoji: "🌸",
+  badgeImage: "/festivity/flag-br.svg",
+  animationEmoji: "⚽",
+  targetDate: new Date(2027, 6, 24), // Jul 24 — opening
+  countdownSuffix: "para a Copa do Mundo Feminina",
+  adaMessage: (d) =>
+    d > 0
+      ? `Faltam ${d} dia${d !== 1 ? "s" : ""} para a Copa do Mundo Feminina 2027 no Brasil! As Guerreiras do Scratch vêm com tudo! ⚽🌸🇧🇷`
+      : "A Copa do Mundo Feminina 2027 começou! Vai, Brasil! ⚽🌸🇧🇷",
+  gradientStart: "#009C3B",
+  gradientEnd: "#E879F9",
+  adaExpression: "⚽🌸",
+  animationType: "bounce",
+  soundFile: "/brasil.mpeg",
+};
+
+// ----------------------------------------------------------
+// Festa Junina 2027 — 15 jun 2027
+// Badge window: May 16 → Jun 15
+// ----------------------------------------------------------
+const FESTA_JUNINA_2027: Festivity = {
+  id: "festa-junina-2027",
+  name: "Festa Junina 2027",
+  badgeEmoji: "🎪",
+  animationEmoji: "⭐",
+  targetDate: new Date(2027, 5, 15), // Jun 15
+  countdownSuffix: "para a Festa de São João",
+  adaMessage: (d) =>
+    d > 0
+      ? `Faltam ${d} dia${d !== 1 ? "s" : ""} para a Festa de São João! Vambora dançar forró e comer canjica! 🎪🌽💃`
+      : "Arriba! A Festa Junina chegou! Bora festejar! 🎪🌽💃",
+  gradientStart: "#C2410C",
+  gradientEnd: "#FACC15",
+  adaExpression: "🌽",
+  animationType: "bounce",
+  // sound: synthesised forró (see festivitiesAudio.ts)
+};
+
+// ----------------------------------------------------------
+// Dia da Independência 2027 — 7 set 2027
+// Badge window: Aug 8 → Sep 7
+// ----------------------------------------------------------
+const INDEPENDENCIA_2027: Festivity = {
+  id: "independencia-2027",
+  name: "Independência do Brasil",
+  badgeEmoji: "🌟",
+  badgeImage: "/festivity/flag-br.svg",
+  animationEmoji: "🌟",
+  targetDate: new Date(2027, 8, 7), // Sep 7
+  countdownSuffix: "para o 7 de Setembro",
+  adaMessage: (d) =>
+    d > 0
+      ? `Faltam ${d} dia${d !== 1 ? "s" : ""} para o Dia da Independência! Independência ou morte — mas com as tarefas entregues! 🇧🇷🌟`
+      : "Feliz 7 de Setembro! Viva o Brasil! 🇧🇷🌟",
+  gradientStart: "#15803D",
+  gradientEnd: "#CA8A04",
+  adaExpression: "🇧🇷",
+  animationType: "fall",
+  soundFile: "/hino.mp3",
+};
+
+// ----------------------------------------------------------
+// Dia da Consciência Negra 2027 — 20 nov 2027
+// Badge window: Oct 21 → Nov 20
+// ----------------------------------------------------------
+const CONSCIENCIA_NEGRA_2027: Festivity = {
+  id: "consciencia-negra-2027",
+  name: "Dia da Consciência Negra",
+  badgeEmoji: "✊",
+  animationEmoji: "⭐",
+  targetDate: new Date(2027, 10, 20), // Nov 20
+  countdownSuffix: "para o Dia da Consciência Negra",
+  adaMessage: (d) =>
+    d > 0
+      ? `Faltam ${d} dia${d !== 1 ? "s" : ""} para o Dia da Consciência Negra. Um dia para lembrar, celebrar e lutar por igualdade. ✊🌍`
+      : "Feliz Dia da Consciência Negra! Celebremos a cultura e a resistência! ✊🌍",
+  gradientStart: "#1C1917",
+  gradientEnd: "#16A34A",
+  adaExpression: "✊",
+  animationType: "fall",
+  soundFile: "/zumbi.mp3",
+};
+
+// ----------------------------------------------------------
+// Natal 2027 — 25 dez 2027
+// Badge window: Nov 25 → Dec 25
+// ----------------------------------------------------------
+const CHRISTMAS_2027: Festivity = {
+  id: "christmas-2027",
+  name: "Natal 2027",
+  badgeEmoji: "🎅",
+  animationEmoji: "❄️",
+  targetDate: new Date(2027, 11, 25), // Dec 25
+  countdownSuffix: "para o Natal",
+  adaMessage: (d) =>
+    d > 0
+      ? `Faltam ${d} dia${d !== 1 ? "s" : ""} para o Natal! Que essa época traga paz, alegria e projetos entregues no prazo! 🎄✨`
+      : "Feliz Natal! Que esse seja um período de muito descanso e alegria merecidos! 🎄🎁✨",
+  gradientStart: "#165B33",
+  gradientEnd: "#BB2528",
+  adaExpression: "🎄",
+  animationType: "fall",
+  // sound: synthesised jingle bells (see festivitiesAudio.ts)
+};
+
+// ----------------------------------------------------------
+// Ano Novo 2028 — 1 jan 2028
+// Badge window: Dec 2 → Jan 1 (visible from late Dec 2027)
+// ----------------------------------------------------------
+const NEW_YEAR_2028: Festivity = {
+  id: "new-year-2028",
+  name: "Ano Novo 2028",
+  badgeEmoji: "🎆",
+  animationEmoji: "✨",
+  targetDate: new Date(2028, 0, 1), // Jan 1
+  countdownSuffix: "para o Ano Novo",
+  adaMessage: (d) =>
+    d > 0
+      ? `Faltam ${d} dia${d !== 1 ? "s" : ""} para o Ano Novo! Que 2028 traga projetos incríveis e muito sucesso! 🥂🎊`
+      : "Feliz Ano Novo! Que 2028 seja um ano extraordinário para você e seu time! 🎆🥂",
+  gradientStart: "#1E1B4B",
+  gradientEnd: "#E94560",
+  adaExpression: "🎊",
+  animationType: "fall",
+  soundFile: "/fireworks.mp3",
 };
 
 // ----------------------------------------------------------
@@ -279,7 +429,17 @@ function getFestivitiesForYear(year: number): Festivity[] {
       NEW_YEAR_2027,
       CARNAVAL_2027,
       PASCOA_2027,
-      // Add more 2027 festivities here
+      COPA_FEMININA_2027,
+      FESTA_JUNINA_2027,
+      INDEPENDENCIA_2027,
+      CONSCIENCIA_NEGRA_2027,
+      CHRISTMAS_2027,
+      NEW_YEAR_2028, // visible in late Dec 2027
+    ];
+  }
+  if (year === 2028) {
+    return [
+      NEW_YEAR_2028,
     ];
   }
   return [];
@@ -344,4 +504,10 @@ export {
   NEW_YEAR_2027,
   CARNAVAL_2027,
   PASCOA_2027,
+  COPA_FEMININA_2027,
+  FESTA_JUNINA_2027,
+  INDEPENDENCIA_2027,
+  CONSCIENCIA_NEGRA_2027,
+  CHRISTMAS_2027,
+  NEW_YEAR_2028,
 };

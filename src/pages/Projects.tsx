@@ -107,6 +107,13 @@ const initialFilters: Filters = {
 };
 
 const VIEW_MODE_STORAGE_KEY = "projects-view-mode";
+const PROJECTS_PAGE_STATE_KEY = "projects-page-state";
+
+interface StoredPageState {
+  filters: Filters;
+  currentPage: number;
+  filtersExpanded: boolean;
+}
 
 const getStoredViewMode = (): "card" | "list" => {
   const stored = localStorage.getItem(VIEW_MODE_STORAGE_KEY);
@@ -114,6 +121,14 @@ const getStoredViewMode = (): "card" | "list" => {
     return stored;
   }
   return "card";
+};
+
+const getStoredPageState = (): Partial<StoredPageState> => {
+  try {
+    const stored = sessionStorage.getItem(PROJECTS_PAGE_STATE_KEY);
+    if (stored) return JSON.parse(stored);
+  } catch {}
+  return {};
 };
 
 export default function Projects() {
@@ -133,10 +148,12 @@ export default function Projects() {
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [selectedProject, setSelectedProject] = useState<Project | null>(null);
   const [projectToDelete, setProjectToDelete] = useState<Project | null>(null);
-  const [filters, setFilters] = useState<Filters>(initialFilters);
-  const [filtersExpanded, setFiltersExpanded] = useState(false);
+
+  const _storedPageState = getStoredPageState();
+  const [filters, setFilters] = useState<Filters>(_storedPageState.filters ?? initialFilters);
+  const [filtersExpanded, setFiltersExpanded] = useState(_storedPageState.filtersExpanded ?? false);
   const [viewMode, setViewMode] = useState<"card" | "list">(getStoredViewMode);
-  const [currentPage, setCurrentPage] = useState(1);
+  const [currentPage, setCurrentPage] = useState(_storedPageState.currentPage ?? 1);
 
   const ITEMS_PER_PAGE_CARD = 9;
   const ITEMS_PER_PAGE_LIST = 10;
@@ -144,6 +161,15 @@ export default function Projects() {
   useEffect(() => {
     fetchData();
   }, []);
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(
+        PROJECTS_PAGE_STATE_KEY,
+        JSON.stringify({ filters, currentPage, filtersExpanded }),
+      );
+    } catch {}
+  }, [filters, currentPage, filtersExpanded]);
 
   const fetchData = async () => {
     setLoading(true);

@@ -50,7 +50,6 @@ import {
   ExpandMore,
   ExpandLess,
   Groups,
-  Person,
   ViewModule,
   ViewList,
   ChevronRight,

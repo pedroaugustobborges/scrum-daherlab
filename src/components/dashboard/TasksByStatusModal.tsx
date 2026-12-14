@@ -24,14 +24,22 @@ const Transition = forwardRef(function Transition(
   return <Slide direction="up" ref={ref} {...props} />;
 });
 
+const EMPTY_ID = "00000000-0000-0000-0000-000000000000";
+
 interface TasksByStatusModalProps {
   open: boolean;
   onClose: () => void;
   status: string | null;
   statusLabel: string;
   statusColor: string;
-  /** When provided, only tasks from this project are shown */
+  /** When provided, only tasks from this project are shown (single-project context) */
   projectId?: string;
+  /** When provided, only tasks whose project_id is in this list are shown (dashboard filter context) */
+  projectIds?: string[];
+  /** Sprint IDs used by the dashboard's taskStats — ensures modal count matches the card */
+  filterSprintIds?: string[] | null;
+  /** Whether to also include null-sprint tasks (matches taskStats includeNullSprintTasks logic) */
+  includeNullSprintTasks?: boolean;
 }
 
 interface TaskItem {
@@ -57,6 +65,24 @@ interface TaskItem {
 
 const ITEMS_PER_PAGE = 10;
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function applySprintFilter<T extends { in: any; or: any; is: any }>(
+  query: T,
+  filterSprintIds: string[] | null | undefined,
+  includeNullSprintTasks: boolean,
+): T {
+  if (filterSprintIds === undefined || filterSprintIds === null) return query;
+  if (filterSprintIds.length > 0) {
+    return includeNullSprintTasks
+      ? query.or(`sprint_id.is.null,sprint_id.in.(${filterSprintIds.join(",")})`)
+      : query.in("sprint_id", filterSprintIds);
+  } else if (includeNullSprintTasks) {
+    return query.is("sprint_id", null);
+  } else {
+    return query.in("sprint_id", [EMPTY_ID]);
+  }
+}
+
 export default function TasksByStatusModal({
   open,
   onClose,
@@ -64,6 +90,9 @@ export default function TasksByStatusModal({
   statusLabel,
   statusColor,
   projectId,
+  projectIds,
+  filterSprintIds,
+  includeNullSprintTasks = false,
 }: TasksByStatusModalProps) {
   const theme = useTheme();
   const isDarkMode = theme.palette.mode === "dark";
@@ -77,7 +106,7 @@ export default function TasksByStatusModal({
       setPage(1);
       fetchTasks(1);
     }
-  }, [open, status]);
+  }, [open, status, projectId, JSON.stringify(projectIds), JSON.stringify(filterSprintIds), includeNullSprintTasks]);
 
   useEffect(() => {
     if (open && status) {
@@ -99,6 +128,8 @@ export default function TasksByStatusModal({
         .select("*", { count: "exact", head: true })
         .eq("status", status);
       if (projectId) countQuery = countQuery.eq("project_id", projectId);
+      if (projectIds && projectIds.length > 0) countQuery = countQuery.in("project_id", projectIds);
+      countQuery = applySprintFilter(countQuery, filterSprintIds, includeNullSprintTasks);
       const { count, error: countError } = await countQuery;
 
       if (countError) throw countError;
@@ -124,6 +155,8 @@ export default function TasksByStatusModal({
         .order("created_at", { ascending: false })
         .range(from, to);
       if (projectId) withBlockedQuery = withBlockedQuery.eq("project_id", projectId);
+      if (projectIds && projectIds.length > 0) withBlockedQuery = withBlockedQuery.in("project_id", projectIds);
+      withBlockedQuery = applySprintFilter(withBlockedQuery, filterSprintIds, includeNullSprintTasks);
       const { data: tasksWithBlockedId, error: tasksWithBlockedIdError } = await withBlockedQuery;
 
       // If the column doesn't exist, fetch without it
@@ -135,6 +168,8 @@ export default function TasksByStatusModal({
           .order("created_at", { ascending: false })
           .range(from, to);
         if (projectId) basicQuery = basicQuery.eq("project_id", projectId);
+        if (projectIds && projectIds.length > 0) basicQuery = basicQuery.in("project_id", projectIds);
+        basicQuery = applySprintFilter(basicQuery, filterSprintIds, includeNullSprintTasks);
         const { data: tasksBasic, error: tasksBasicError } = await basicQuery;
 
         if (tasksBasicError) throw tasksBasicError;
@@ -146,13 +181,13 @@ export default function TasksByStatusModal({
       }
 
       // Fetch project names
-      const projectIds = [
+      const taskProjectIds = [
         ...new Set(tasksData?.map((t) => t.project_id).filter(Boolean)),
       ];
       const { data: projects } = await supabase
         .from("projects")
         .select("id, name")
-        .in("id", projectIds.length > 0 ? projectIds : ["none"]);
+        .in("id", taskProjectIds.length > 0 ? taskProjectIds : ["none"]);
 
       // Fetch assignee profiles
       const assigneeIds = [

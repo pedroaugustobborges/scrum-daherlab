@@ -264,6 +264,10 @@ export default function Dashboard() {
   /** Pre-resolved project IDs from project-level filters (name/status/responsável/participante).
    *  null = no restriction. [] = nothing matches. */
   const [extraProjectIds, setExtraProjectIds] = useState<string[] | null>(null);
+  /** Sprint IDs used to compute taskStats — passed to the modal so counts match exactly.
+   *  null = no sprint filter applied (all tasks). [] = no sprints matched (zero tasks). */
+  const [filterSprintIds, setFilterSprintIds] = useState<string[] | null>(null);
+  const [includeNullSprintTasks, setIncludeNullSprintTasks] = useState(false);
 
   const totalActivitiesPages = Math.ceil(
     recentActivities.length / ACTIVITIES_PER_PAGE,
@@ -481,6 +485,10 @@ export default function Dashboard() {
         strategicScope?.includeNull === true &&
         teamIds.length === 0 &&
         projectLevelIds === null;
+
+      // Store sprint filter state so TasksByStatusModal uses the same filter
+      setFilterSprintIds(sprintIds);
+      setIncludeNullSprintTasks(includeNullSprintTasks);
 
       // Fetch tasks
       let tasksQuery = supabase
@@ -2260,6 +2268,9 @@ export default function Dashboard() {
         status={selectedStatus?.key || null}
         statusLabel={selectedStatus?.label || ""}
         statusColor={selectedStatus?.color || "#6366f1"}
+        projectIds={extraProjectIds ?? undefined}
+        filterSprintIds={filterSprintIds}
+        includeNullSprintTasks={includeNullSprintTasks}
       />
     </Box>
   );

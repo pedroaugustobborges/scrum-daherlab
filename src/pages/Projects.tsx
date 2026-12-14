@@ -911,6 +911,20 @@ export default function Projects() {
                         handleFilterChange("responsavel", e.target.value)
                       }
                       input={<OutlinedInput label="Responsável" />}
+                      endAdornment={
+                        filters.responsavel ? (
+                          <IconButton
+                            size="small"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleFilterChange("responsavel", "");
+                            }}
+                            sx={{ mr: 2.5 }}
+                          >
+                            <Clear fontSize="small" />
+                          </IconButton>
+                        ) : undefined
+                      }
                       renderValue={(value) => {
                         const resp = responsaveis.find((r) => r.id === value);
                         return resp ? (

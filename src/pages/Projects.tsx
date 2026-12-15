@@ -1385,6 +1385,17 @@ export default function Projects() {
                           color: "#6366f1",
                           fontSize: "0.875rem",
                           py: 2,
+                          display: { xs: "none", sm: "table-cell" },
+                        }}
+                      >
+                        Responsável
+                      </TableCell>
+                      <TableCell
+                        sx={{
+                          fontWeight: 700,
+                          color: "#6366f1",
+                          fontSize: "0.875rem",
+                          py: 2,
                         }}
                       >
                         Status
@@ -1522,6 +1533,84 @@ export default function Projects() {
                               }}
                             />
                           </Box>
+                        </TableCell>
+                        <TableCell
+                          sx={{
+                            py: 2.5,
+                            display: { xs: "none", sm: "table-cell" },
+                          }}
+                        >
+                          {(() => {
+                            const respId = projectResponsavelMap[project.id];
+                            const resp = respId
+                              ? responsaveis.find((r) => r.id === respId)
+                              : null;
+                            if (!resp)
+                              return (
+                                <Typography
+                                  variant="body2"
+                                  color="text.disabled"
+                                  sx={{ fontStyle: "italic" }}
+                                >
+                                  —
+                                </Typography>
+                              );
+                            return (
+                              <Box
+                                sx={{
+                                  display: "flex",
+                                  alignItems: "center",
+                                  gap: 1.5,
+                                }}
+                              >
+                                <Tooltip title={resp.full_name}>
+                                  <Box
+                                    sx={{
+                                      position: "relative",
+                                      display: "inline-flex",
+                                      borderRadius: "50%",
+                                      p: "2.5px",
+                                      background:
+                                        "conic-gradient(from 0deg, #ff0000, #ff7700, #ffff00, #00ff88, #00cfff, #7b2fff, #ff0066, #ff0000)",
+                                      "@keyframes rgbHue": {
+                                        from: { filter: "hue-rotate(0deg)" },
+                                        to: { filter: "hue-rotate(360deg)" },
+                                      },
+                                      animation: "rgbHue 4s linear infinite",
+                                      boxShadow:
+                                        "0 0 8px rgba(99,102,241,0.55), 0 0 18px rgba(139,92,246,0.25)",
+                                      flexShrink: 0,
+                                    }}
+                                  >
+                                    <Avatar
+                                      src={resp.avatar_url ?? undefined}
+                                      sx={{
+                                        width: 34,
+                                        height: 34,
+                                        fontSize: "0.82rem",
+                                        fontWeight: 700,
+                                        bgcolor: "#6366f1",
+                                      }}
+                                    >
+                                      {resp.full_name.charAt(0).toUpperCase()}
+                                    </Avatar>
+                                  </Box>
+                                </Tooltip>
+                                <Typography
+                                  variant="body2"
+                                  fontWeight={600}
+                                  sx={{
+                                    overflow: "hidden",
+                                    textOverflow: "ellipsis",
+                                    whiteSpace: "nowrap",
+                                    maxWidth: 140,
+                                  }}
+                                >
+                                  {resp.full_name}
+                                </Typography>
+                              </Box>
+                            );
+                          })()}
                         </TableCell>
                         <TableCell sx={{ py: 2.5 }}>
                           <Chip

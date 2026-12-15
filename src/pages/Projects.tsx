@@ -1470,10 +1470,19 @@ export default function Projects() {
                 sx={{
                   border: "2px solid rgba(99, 102, 241, 0.1)",
                   borderRadius: 3,
-                  overflow: "hidden",
+                  overflowX: "auto",
                 }}
               >
-                <Table>
+                <Table sx={{ tableLayout: "fixed", width: "100%" }}>
+                  <colgroup>
+                    <col style={{ width: "auto" }} />
+                    <col style={{ width: 190 }} />
+                    <col style={{ width: 115 }} />
+                    <col style={{ width: 135 }} />
+                    <col style={{ width: 145 }} />
+                    <col style={{ width: 130 }} />
+                    <col style={{ width: 105 }} />
+                  </colgroup>
                   <TableHead>
                     <TableRow
                       sx={{

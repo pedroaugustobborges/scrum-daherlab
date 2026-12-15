@@ -97,11 +97,43 @@ interface Filters {
   responsavel: string;
 }
 
-const statusConfig: Record<string, { label: string; color: any }> = {
-  active: { label: "Ativo", color: "success" },
-  "on-hold": { label: "Em Espera", color: "warning" },
-  completed: { label: "Concluído", color: "primary" },
-  archived: { label: "Arquivado", color: "default" },
+const statusConfig: Record<string, { label: string; chipSx: object }> = {
+  active: {
+    label: "Ativo",
+    chipSx: {
+      bgcolor: "rgba(16, 185, 129, 0.12)",
+      color: "#10b981",
+      border: "1px solid rgba(16, 185, 129, 0.35)",
+      fontWeight: 700,
+    },
+  },
+  "on-hold": {
+    label: "Em Espera",
+    chipSx: {
+      bgcolor: "rgba(245, 158, 11, 0.12)",
+      color: "#f59e0b",
+      border: "1px solid rgba(245, 158, 11, 0.35)",
+      fontWeight: 700,
+    },
+  },
+  completed: {
+    label: "Concluído",
+    chipSx: {
+      bgcolor: "rgba(99, 102, 241, 0.12)",
+      color: "#6366f1",
+      border: "1px solid rgba(99, 102, 241, 0.35)",
+      fontWeight: 700,
+    },
+  },
+  archived: {
+    label: "Arquivado",
+    chipSx: {
+      bgcolor: "rgba(100, 116, 139, 0.12)",
+      color: "#64748b",
+      border: "1px solid rgba(100, 116, 139, 0.35)",
+      fontWeight: 700,
+    },
+  },
 };
 
 const initialFilters: Filters = {
@@ -700,8 +732,7 @@ export default function Projects() {
                               key={value}
                               label={statusConfig[value]?.label || value}
                               size="small"
-                              color={statusConfig[value]?.color || "default"}
-                              sx={{ fontWeight: 600 }}
+                              sx={statusConfig[value]?.chipSx || { fontWeight: 700 }}
                             />
                           ))}
                         </Box>
@@ -721,8 +752,7 @@ export default function Projects() {
                           <Chip
                             label={config.label}
                             size="small"
-                            color={config.color}
-                            sx={{ fontWeight: 600 }}
+                            sx={config.chipSx}
                           />
                         </MenuItem>
                       ))}
@@ -1194,11 +1224,12 @@ export default function Projects() {
                                 statusConfig[project.status]?.label ||
                                 project.status
                               }
-                              color={
-                                statusConfig[project.status]?.color || "default"
-                              }
                               size="small"
-                              sx={{ fontWeight: 600 }}
+                              sx={
+                                statusConfig[project.status]?.chipSx || {
+                                  fontWeight: 700,
+                                }
+                              }
                             />
                             <Tooltip title="Editar Projeto">
                               <IconButton
@@ -1739,11 +1770,12 @@ export default function Projects() {
                               statusConfig[project.status]?.label ||
                               project.status
                             }
-                            color={
-                              statusConfig[project.status]?.color || "default"
-                            }
                             size="small"
-                            sx={{ fontWeight: 600 }}
+                            sx={
+                              statusConfig[project.status]?.chipSx || {
+                                fontWeight: 700,
+                              }
+                            }
                           />
                         </TableCell>
                         <TableCell

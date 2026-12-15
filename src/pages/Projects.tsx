@@ -34,6 +34,8 @@ import {
   Avatar,
   alpha,
   useTheme,
+  Checkbox,
+  Divider,
 } from "@mui/material";
 import {
   Add,
@@ -138,6 +140,17 @@ const statusConfig: Record<string, { label: string; chipSx: object }> = {
 
 const initialFilters: Filters = {
   search: "",
+  status: ["active"],
+  startDateFrom: "",
+  startDateTo: "",
+  endDateFrom: "",
+  endDateTo: "",
+  teams: [],
+  responsavel: "",
+};
+
+const clearedFilters: Filters = {
+  search: "",
   status: [],
   startDateFrom: "",
   startDateTo: "",
@@ -148,7 +161,7 @@ const initialFilters: Filters = {
 };
 
 const VIEW_MODE_STORAGE_KEY = "projects-view-mode";
-const PROJECTS_PAGE_STATE_KEY = "projects-page-state";
+const PROJECTS_PAGE_STATE_KEY = "projects-page-state-v2";
 
 interface StoredPageState {
   filters: Filters;
@@ -423,7 +436,7 @@ export default function Projects() {
   }, [filters]);
 
   const clearFilters = () => {
-    setFilters(initialFilters);
+    setFilters(clearedFilters);
     setCurrentPage(1);
   };
 
@@ -733,6 +746,14 @@ export default function Projects() {
                               label={statusConfig[value]?.label || value}
                               size="small"
                               sx={statusConfig[value]?.chipSx || { fontWeight: 700 }}
+                              onDelete={(e) => {
+                                e.stopPropagation();
+                                handleFilterChange(
+                                  "status",
+                                  filters.status.filter((v) => v !== value),
+                                );
+                              }}
+                              onMouseDown={(e) => e.stopPropagation()}
                             />
                           ))}
                         </Box>
@@ -747,8 +768,33 @@ export default function Projects() {
                         },
                       }}
                     >
+                      {filters.status.length > 0 && [
+                        <MenuItem
+                          key="__clear__"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleFilterChange("status", []);
+                          }}
+                          sx={{ color: "#ef4444", fontWeight: 600, fontSize: "0.85rem" }}
+                        >
+                          <Clear sx={{ fontSize: 16, mr: 1 }} />
+                          Limpar seleção
+                        </MenuItem>,
+                        <Divider key="__divider__" />,
+                      ]}
                       {Object.entries(statusConfig).map(([key, config]) => (
-                        <MenuItem key={key} value={key}>
+                        <MenuItem key={key} value={key} sx={{ gap: 1 }}>
+                          <Checkbox
+                            checked={filters.status.includes(key)}
+                            size="small"
+                            sx={{
+                              p: 0.5,
+                              color: "text.disabled",
+                              "&.Mui-checked": {
+                                color: (config.chipSx as any).color,
+                              },
+                            }}
+                          />
                           <Chip
                             label={config.label}
                             size="small"

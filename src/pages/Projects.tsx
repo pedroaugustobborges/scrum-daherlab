@@ -1248,7 +1248,7 @@ export default function Projects() {
                           variant="body2"
                           color="text.secondary"
                           sx={{
-                            mb: 3,
+                            mb: 2,
                             display: "-webkit-box",
                             WebkitLineClamp: 2,
                             WebkitBoxOrient: "vertical",
@@ -1258,6 +1258,118 @@ export default function Projects() {
                         >
                           {project.description || "Sem descrição"}
                         </Typography>
+
+                        {/* Responsável */}
+                        {(() => {
+                          const respId = projectResponsavelMap[project.id];
+                          const resp = respId
+                            ? responsaveis.find((r) => r.id === respId)
+                            : null;
+                          return (
+                            <Box
+                              sx={{
+                                display: "flex",
+                                alignItems: "center",
+                                gap: 1.5,
+                                mb: 2.5,
+                                px: 1.5,
+                                py: 1,
+                                borderRadius: 2,
+                                bgcolor: isDarkMode
+                                  ? "rgba(99,102,241,0.07)"
+                                  : "rgba(99,102,241,0.04)",
+                                border: "1px solid rgba(99,102,241,0.1)",
+                              }}
+                            >
+                              {resp ? (
+                                <>
+                                  <Tooltip title={resp.full_name}>
+                                    <Box
+                                      sx={{
+                                        display: "inline-flex",
+                                        borderRadius: "50%",
+                                        p: "2.5px",
+                                        background:
+                                          "conic-gradient(from 0deg, #ff0000, #ff7700, #ffff00, #00ff88, #00cfff, #7b2fff, #ff0066, #ff0000)",
+                                        "@keyframes rgbHue": {
+                                          from: { filter: "hue-rotate(0deg)" },
+                                          to: { filter: "hue-rotate(360deg)" },
+                                        },
+                                        animation: "rgbHue 4s linear infinite",
+                                        boxShadow:
+                                          "0 0 8px rgba(99,102,241,0.55), 0 0 18px rgba(139,92,246,0.25)",
+                                        flexShrink: 0,
+                                      }}
+                                    >
+                                      <Avatar
+                                        src={resp.avatar_url ?? undefined}
+                                        sx={{
+                                          width: 30,
+                                          height: 30,
+                                          fontSize: "0.78rem",
+                                          fontWeight: 700,
+                                          bgcolor: "#6366f1",
+                                        }}
+                                      >
+                                        {resp.full_name.charAt(0).toUpperCase()}
+                                      </Avatar>
+                                    </Box>
+                                  </Tooltip>
+                                  <Box sx={{ minWidth: 0 }}>
+                                    <Typography
+                                      variant="caption"
+                                      color="text.secondary"
+                                      fontWeight={600}
+                                      sx={{ display: "block", lineHeight: 1.2 }}
+                                    >
+                                      Responsável
+                                    </Typography>
+                                    <Typography
+                                      variant="body2"
+                                      fontWeight={700}
+                                      sx={{
+                                        overflow: "hidden",
+                                        textOverflow: "ellipsis",
+                                        whiteSpace: "nowrap",
+                                      }}
+                                    >
+                                      {resp.full_name}
+                                    </Typography>
+                                  </Box>
+                                </>
+                              ) : (
+                                <>
+                                  <Box
+                                    sx={{
+                                      width: 30,
+                                      height: 30,
+                                      borderRadius: "50%",
+                                      bgcolor: "rgba(107,114,128,0.15)",
+                                      flexShrink: 0,
+                                    }}
+                                  />
+                                  <Box>
+                                    <Typography
+                                      variant="caption"
+                                      color="text.secondary"
+                                      fontWeight={600}
+                                      sx={{ display: "block", lineHeight: 1.2 }}
+                                    >
+                                      Responsável
+                                    </Typography>
+                                    <Typography
+                                      variant="body2"
+                                      color="text.disabled"
+                                      fontStyle="italic"
+                                    >
+                                      Não definido
+                                    </Typography>
+                                  </Box>
+                                </>
+                              )}
+                            </Box>
+                          );
+                        })()}
 
                         <Box
                           sx={{

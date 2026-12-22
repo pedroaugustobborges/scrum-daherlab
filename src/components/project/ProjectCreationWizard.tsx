@@ -234,7 +234,7 @@ export default function ProjectCreationWizard({
         const membersToInsert = wizardData.projectParticipants.map((p) => ({
           project_id: projectId,
           user_id: p.userId,
-          role: p.role,
+          role: p.roles.join(","),
         }))
         const { error: membersError } = await supabase
           .from('project_members')

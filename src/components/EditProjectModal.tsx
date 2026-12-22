@@ -59,7 +59,7 @@ interface DisplayParticipant {
   userId: string;
   userName: string;
   avatarUrl: string | null;
-  role: string;
+  roles: string[];
   included: boolean;
   fromTeamName: string;
 }
@@ -103,6 +103,13 @@ const roleOptions = [
 
 const ROLE_PRIORITY = ["responsavel", "product_owner", "scrum_master", "developer", "stakeholder", "member"];
 
+const getPrimaryRole = (roles: string[]): string => {
+  for (const r of ROLE_PRIORITY) {
+    if (roles.includes(r)) return r;
+  }
+  return roles[0] ?? "developer";
+};
+
 export default function EditProjectModal({
   open,
   onClose,
@@ -128,13 +135,13 @@ export default function EditProjectModal({
 
   // All team member rows — loaded eagerly once on open
   const [allTeamMembers, setAllTeamMembers] = useState<TeamMemberRow[]>([]);
-  // userId → role from the existing project_members rows
-  const [existingMembersMap, setExistingMembersMap] = useState<Map<string, string>>(new Map());
+  // userId → roles from the existing project_members rows
+  const [existingMembersMap, setExistingMembersMap] = useState<Map<string, string[]>>(new Map());
   // Extra participants who are in project_members but NOT in any selected team
   const [extraParticipants, setExtraParticipants] = useState<TeamMemberRow[]>([]);
   // Per-user overrides set during this edit session
   const [participantOverrides, setParticipantOverrides] = useState<
-    Record<string, { role?: string; included?: boolean }>
+    Record<string, { roles?: string[]; included?: boolean }>
   >({});
   // Individual user search state
   const [userSearchInput, setUserSearchInput] = useState("");
@@ -223,7 +230,7 @@ export default function EditProjectModal({
         .eq("project_id", project.id);
 
       const pmRows = pmData || [];
-      const pmMap = new Map<string, string>(pmRows.map((r: any) => [r.user_id, r.role]));
+      const pmMap = new Map<string, string[]>(pmRows.map((r: any) => [r.user_id, (r.role || "developer").split(",").filter(Boolean)]));
       setExistingMembersMap(pmMap);
 
       // ── 5. Build extraParticipants: project_members NOT in any team ──
@@ -237,7 +244,7 @@ export default function EditProjectModal({
         const extras: TeamMemberRow[] = (extraProfiles || []).map((p: any) => ({
           teamId: "",
           userId: p.id,
-          role: pmMap.get(p.id) ?? "developer",
+          role: (pmMap.get(p.id) ?? ["developer"])[0],
           fullName: p.full_name ?? "Sem nome",
           avatarUrl: p.avatar_url ?? null,
         }));
@@ -267,7 +274,7 @@ export default function EditProjectModal({
         userId,
         userName,
         avatarUrl,
-        role: ov.role ?? (wasInProject ? existingMembersMap.get(userId)! : defaultRole),
+        roles: ov.roles ?? (wasInProject ? existingMembersMap.get(userId)! : [defaultRole]),
         included: ov.included ?? wasInProject,
         fromTeamName,
       });
@@ -286,8 +293,8 @@ export default function EditProjectModal({
     );
 
     return items.sort((a, b) => {
-      const pa = ROLE_PRIORITY.indexOf(a.role);
-      const pb = ROLE_PRIORITY.indexOf(b.role);
+      const pa = ROLE_PRIORITY.indexOf(getPrimaryRole(a.roles));
+      const pb = ROLE_PRIORITY.indexOf(getPrimaryRole(b.roles));
       const sa = pa === -1 ? 99 : pa;
       const sb = pb === -1 ? 99 : pb;
       if (sa !== sb) return sa - sb;
@@ -346,24 +353,27 @@ export default function EditProjectModal({
     });
   };
 
-  const updateRole = (userId: string, role: string) => {
+  const updateRoles = (userId: string, newRoles: string[]) => {
+    if (newRoles.length === 0) return;
     setParticipantOverrides((prev) => {
       const next = { ...prev };
-      // Enforce one Responsável per project
-      if (role === "responsavel") {
+      if (newRoles.includes("responsavel")) {
         displayParticipants.forEach((p) => {
-          if (p.userId !== userId && (next[p.userId]?.role ?? p.role) === "responsavel") {
-            next[p.userId] = { ...(next[p.userId] ?? {}), role: "developer" };
+          if (p.userId !== userId && p.roles.includes("responsavel")) {
+            next[p.userId] = {
+              ...(next[p.userId] ?? {}),
+              roles: (next[p.userId]?.roles ?? p.roles).filter((r) => r !== "responsavel"),
+            };
           }
         });
       }
-      next[userId] = { ...(next[userId] ?? {}), role };
+      next[userId] = { ...(next[userId] ?? {}), roles: newRoles };
       return next;
     });
   };
 
   const toggleAll = (included: boolean) => {
-    const updates: Record<string, { role?: string; included: boolean }> = {};
+    const updates: Record<string, { roles?: string[]; included: boolean }> = {};
     displayParticipants.forEach((p) => {
       updates[p.userId] = { ...(participantOverrides[p.userId] ?? {}), included };
     });
@@ -447,7 +457,7 @@ export default function EditProjectModal({
           includedParticipants.map((p) => ({
             project_id: project.id,
             user_id: p.userId,
-            role: p.role,
+            role: p.roles.join(","),
           }))
         );
       }
@@ -845,7 +855,7 @@ export default function EditProjectModal({
                 {/* Member rows */}
                 <Box sx={{ maxHeight: 300, overflowY: "auto" }}>
                   {displayParticipants.map((participant, index) => {
-                    const rc = getRoleConfig(participant.role);
+                    const rc = getRoleConfig(getPrimaryRole(participant.roles));
                     return (
                       <Box key={participant.userId}>
                         <Box
@@ -912,46 +922,70 @@ export default function EditProjectModal({
                           </Box>
 
                           <Tooltip
-                            title={participant.included ? "Função neste projeto" : "Ative para definir a função"}
+                            title={participant.included ? "Funções neste projeto" : "Ative para definir as funções"}
                             placement="top"
                           >
-                            <TextField
-                              select
-                              size="small"
-                              value={participant.role}
-                              onChange={(e) => updateRole(participant.userId, e.target.value)}
-                              disabled={!participant.included}
-                              sx={{
-                                minWidth: 136,
-                                flexShrink: 0,
-                                "& .MuiSelect-select": { py: "6px" },
-                                "& .MuiOutlinedInput-notchedOutline": {
-                                  borderColor: participant.included
-                                    ? alpha(rc.color, 0.35)
-                                    : "rgba(0,0,0,0.1)",
-                                },
-                                "&:hover .MuiOutlinedInput-notchedOutline": { borderColor: rc.color },
-                              }}
-                            >
-                              {roleOptions.map((opt) => (
-                                <MenuItem key={opt.value} value={opt.value}>
-                                  <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                                    <Box
-                                      sx={{
-                                        width: 8,
-                                        height: 8,
-                                        borderRadius: "50%",
-                                        bgcolor: opt.color,
-                                        flexShrink: 0,
-                                      }}
-                                    />
-                                    <Typography variant="body2" fontSize="0.8rem">
-                                      {opt.label}
-                                    </Typography>
+                            <span>
+                              <Select
+                                multiple
+                                size="small"
+                                value={participant.roles}
+                                onChange={(e) => {
+                                  const newRoles = e.target.value as string[];
+                                  if (newRoles.length > 0) updateRoles(participant.userId, newRoles);
+                                }}
+                                disabled={!participant.included}
+                                renderValue={(selected) => (
+                                  <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.25, py: 0.25 }}>
+                                    {(selected as string[]).map((val) => {
+                                      const rc2 = roleOptions.find((r) => r.value === val) ?? roleOptions[3];
+                                      return (
+                                        <Chip
+                                          key={val}
+                                          label={rc2.label}
+                                          size="small"
+                                          sx={{
+                                            height: 18,
+                                            fontSize: "0.6rem",
+                                            fontWeight: 600,
+                                            bgcolor: alpha(rc2.color, 0.15),
+                                            color: rc2.color,
+                                            "& .MuiChip-label": { px: 0.75 },
+                                          }}
+                                        />
+                                      );
+                                    })}
                                   </Box>
-                                </MenuItem>
-                              ))}
-                            </TextField>
+                                )}
+                                sx={{
+                                  minWidth: 160,
+                                  flexShrink: 0,
+                                  "& .MuiOutlinedInput-notchedOutline": {
+                                    borderColor: participant.included
+                                      ? alpha(rc.color, 0.35)
+                                      : "rgba(0,0,0,0.1)",
+                                  },
+                                  "&:hover .MuiOutlinedInput-notchedOutline": {
+                                    borderColor: rc.color,
+                                  },
+                                  "& .MuiSelect-select": { py: "6px" },
+                                }}
+                              >
+                                {roleOptions.map((opt) => (
+                                  <MenuItem key={opt.value} value={opt.value}>
+                                    <Checkbox
+                                      checked={participant.roles.includes(opt.value)}
+                                      size="small"
+                                      sx={{ color: opt.color, "&.Mui-checked": { color: opt.color }, p: 0.5 }}
+                                    />
+                                    <Box
+                                      sx={{ width: 8, height: 8, borderRadius: "50%", bgcolor: opt.color, flexShrink: 0, mr: 1 }}
+                                    />
+                                    <ListItemText primary={opt.label} primaryTypographyProps={{ fontSize: "0.8rem" }} />
+                                  </MenuItem>
+                                ))}
+                              </Select>
+                            </span>
                           </Tooltip>
 
                           <Tooltip

@@ -1,5 +1,6 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import {
+  Autocomplete,
   TextField,
   Button,
   MenuItem,
@@ -30,6 +31,7 @@ import {
   Groups,
   Insights,
   PersonAdd,
+  Person,
 } from "@mui/icons-material";
 import { OnHoldReasonField } from "@/components/ui";
 import toast from "react-hot-toast";
@@ -60,6 +62,12 @@ interface DisplayParticipant {
   role: string;
   included: boolean;
   fromTeamName: string;
+}
+
+interface UserSearchResult {
+  id: string;
+  full_name: string | null;
+  avatar_url: string | null;
 }
 
 interface EditProjectModalProps {
@@ -116,6 +124,8 @@ export default function EditProjectModal({
     on_hold_reason: "",
   });
 
+  const searchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   // All team member rows — loaded eagerly once on open
   const [allTeamMembers, setAllTeamMembers] = useState<TeamMemberRow[]>([]);
   // userId → role from the existing project_members rows
@@ -126,6 +136,10 @@ export default function EditProjectModal({
   const [participantOverrides, setParticipantOverrides] = useState<
     Record<string, { role?: string; included?: boolean }>
   >({});
+  // Individual user search state
+  const [userSearchInput, setUserSearchInput] = useState("");
+  const [userSearchOptions, setUserSearchOptions] = useState<UserSearchResult[]>([]);
+  const [userSearchLoading, setUserSearchLoading] = useState(false);
 
   useEffect(() => {
     if (open && project) {
@@ -140,6 +154,8 @@ export default function EditProjectModal({
       });
       setParticipantOverrides({});
       setExtraParticipants([]);
+      setUserSearchInput("");
+      setUserSearchOptions([]);
       fetchAll();
     }
   }, [open, project]);
@@ -278,6 +294,50 @@ export default function EditProjectModal({
       return a.userName.localeCompare(b.userName);
     });
   }, [selectedTeams, allTeamMembers, teams, participantOverrides, existingMembersMap, extraParticipants]);
+
+  const handleUserSearch = (query: string) => {
+    setUserSearchInput(query);
+    if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
+    if (!query || query.length < 2) {
+      setUserSearchOptions([]);
+      return;
+    }
+    searchTimeoutRef.current = setTimeout(() => searchUsers(query), 300);
+  };
+
+  const searchUsers = async (query: string) => {
+    setUserSearchLoading(true);
+    try {
+      const { data } = await supabase
+        .from("profiles")
+        .select("id, full_name, avatar_url")
+        .ilike("full_name", `%${query}%`)
+        .limit(10);
+      const alreadyListed = new Set(displayParticipants.map((p) => p.userId));
+      setUserSearchOptions(
+        (data || []).filter((u: any) => !alreadyListed.has(u.id))
+      );
+    } catch {
+      setUserSearchOptions([]);
+    } finally {
+      setUserSearchLoading(false);
+    }
+  };
+
+  const addIndividualUser = (user: UserSearchResult) => {
+    setExtraParticipants((prev) => [
+      ...prev,
+      {
+        teamId: "",
+        userId: user.id,
+        role: "developer",
+        fullName: user.full_name || "Sem nome",
+        avatarUrl: user.avatar_url,
+      },
+    ]);
+    setUserSearchInput("");
+    setUserSearchOptions([]);
+  };
 
   const toggleParticipant = (userId: string) => {
     setParticipantOverrides((prev) => {
@@ -827,14 +887,24 @@ export default function EditProjectModal({
                             <Chip
                               label={participant.fromTeamName}
                               size="small"
-                              icon={<Groups sx={{ fontSize: "10px !important" }} />}
+                              icon={
+                                participant.fromTeamName === "Individual" || participant.fromTeamName === "Externo"
+                                  ? <Person sx={{ fontSize: "10px !important" }} />
+                                  : <Groups sx={{ fontSize: "10px !important" }} />
+                              }
                               sx={{
                                 mt: 0.4,
                                 height: 16,
                                 fontSize: "0.6rem",
                                 fontWeight: 600,
-                                bgcolor: "rgba(99,102,241,0.08)",
-                                color: "#6366f1",
+                                bgcolor:
+                                  participant.fromTeamName === "Individual" || participant.fromTeamName === "Externo"
+                                    ? "rgba(245,158,11,0.1)"
+                                    : "rgba(99,102,241,0.08)",
+                                color:
+                                  participant.fromTeamName === "Individual" || participant.fromTeamName === "Externo"
+                                    ? "#f59e0b"
+                                    : "#6366f1",
                                 "& .MuiChip-label": { px: 0.75 },
                                 "& .MuiChip-icon": { ml: 0.5 },
                               }}
@@ -908,6 +978,91 @@ export default function EditProjectModal({
                     );
                   })}
                 </Box>
+              </Box>
+            )}
+
+            {/* Individual user search — always visible, searches all users in the system */}
+            {!teamsLoading && (
+              <Box sx={{ mt: 1.5 }}>
+                <Autocomplete
+                  size="small"
+                  options={userSearchOptions}
+                  getOptionLabel={(opt) => opt.full_name || "Sem nome"}
+                  inputValue={userSearchInput}
+                  onInputChange={(_, value) => handleUserSearch(value)}
+                  onChange={(_, value) => {
+                    if (value) addIndividualUser(value as UserSearchResult);
+                  }}
+                  loading={userSearchLoading}
+                  filterOptions={(x) => x}
+                  isOptionEqualToValue={(opt, val) => opt.id === val.id}
+                  noOptionsText={
+                    userSearchInput.length < 2
+                      ? "Digite pelo menos 2 caracteres..."
+                      : "Nenhum usuário encontrado"
+                  }
+                  renderInput={(params) => (
+                    <TextField
+                      {...params}
+                      placeholder="Adicionar pessoa fora dos times..."
+                      InputProps={{
+                        ...params.InputProps,
+                        startAdornment: (
+                          <>
+                            <InputAdornment position="start">
+                              <PersonAdd sx={{ color: "#6366f1", fontSize: 18 }} />
+                            </InputAdornment>
+                            {params.InputProps.startAdornment}
+                          </>
+                        ),
+                        endAdornment: (
+                          <>
+                            {userSearchLoading && (
+                              <CircularProgress size={16} sx={{ color: "#6366f1", mr: 1 }} />
+                            )}
+                            {params.InputProps.endAdornment}
+                          </>
+                        ),
+                      }}
+                      sx={{
+                        "& .MuiOutlinedInput-root": {
+                          borderRadius: 2,
+                          fontSize: "0.875rem",
+                          "& .MuiOutlinedInput-notchedOutline": {
+                            borderColor: "rgba(99,102,241,0.25)",
+                          },
+                          "&:hover .MuiOutlinedInput-notchedOutline": {
+                            borderColor: "rgba(99,102,241,0.5)",
+                          },
+                          "&.Mui-focused .MuiOutlinedInput-notchedOutline": {
+                            borderColor: "#6366f1",
+                          },
+                        },
+                      }}
+                    />
+                  )}
+                  renderOption={(props, opt) => (
+                    <Box
+                      component="li"
+                      {...props}
+                      sx={{ display: "flex", alignItems: "center", gap: 1.5, px: 1.5, py: 0.75 }}
+                    >
+                      <Avatar
+                        src={opt.avatar_url || undefined}
+                        sx={{
+                          width: 28,
+                          height: 28,
+                          fontSize: "0.75rem",
+                          bgcolor: "#6366f1",
+                          flexShrink: 0,
+                        }}
+                      >
+                        {(opt.full_name || "?").charAt(0).toUpperCase()}
+                      </Avatar>
+                      <Typography variant="body2">{opt.full_name || "Sem nome"}</Typography>
+                    </Box>
+                  )}
+                />
               </Box>
             )}
 

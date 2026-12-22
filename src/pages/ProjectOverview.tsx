@@ -1104,7 +1104,7 @@ export default function ProjectOverview() {
                     sx={{
                       width: 40,
                       height: 40,
-                      bgcolor: ROLE_CONFIG[medalModal.role]?.color ?? "#6b7280",
+                      bgcolor: ROLE_CONFIG[getPrimaryRole(medalModal.roles)]?.color ?? "#6b7280",
                       fontWeight: 700,
                       fontSize: "0.9rem",
                       border: `2px solid ${alpha(glowColor, 0.4)}`,
@@ -1118,7 +1118,7 @@ export default function ProjectOverview() {
                       {medalModal.full_name}
                     </Typography>
                     <Typography variant="caption" color="text.secondary">
-                      {ROLE_CONFIG[medalModal.role]?.label ?? "Membro"}
+                      {ROLE_CONFIG[getPrimaryRole(medalModal.roles)]?.label ?? "Membro"}
                     </Typography>
                   </Box>
                   <Chip

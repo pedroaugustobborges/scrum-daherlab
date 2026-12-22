@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+﻿import { useState, useEffect } from "react";
 import {
   Box,
   Typography,
@@ -300,7 +300,7 @@ export default function RetrospectiveBoard({
       if (error) throw error;
 
       setRetrospective({ ...retrospective, mood_rating: newMood });
-      toast.success("Humor do time atualizado!");
+      toast.success("Humor do Setor atualizado!");
     } catch (error) {
       console.error("Error updating mood:", error);
       toast.error("Erro ao atualizar humor");
@@ -361,7 +361,7 @@ export default function RetrospectiveBoard({
               fontWeight={600}
               sx={{ display: "block", mb: 1 }}
             >
-              Humor do Time
+              Humor do Setor
             </Typography>
             <Box sx={{ display: "flex", gap: 1 }}>
               {moodIcons.map((mood) => {
@@ -407,7 +407,7 @@ export default function RetrospectiveBoard({
             fontWeight={600}
             sx={{ color: currentMood.color }}
           >
-            O time está se sentindo: <strong>{currentMood.label}</strong>
+            o setor está se sentindo: <strong>{currentMood.label}</strong>
           </Typography>
         </Box>
       </Paper>

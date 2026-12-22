@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+﻿import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import {
   Autocomplete,
   TextField,
@@ -280,7 +280,7 @@ export default function CreateProjectModal({
       }
     } catch (error) {
       console.error("Error fetching teams:", error);
-      toast.error("Erro ao carregar times");
+      toast.error("Erro ao carregar setores");
     } finally {
       setTeamsLoading(false);
     }
@@ -488,7 +488,7 @@ export default function CreateProjectModal({
     }
 
     if (selectedTeams.length === 0) {
-      toast.error("Por favor, selecione pelo menos um time para o projeto");
+      toast.error("Por favor, selecione pelo menos um setor para o projeto");
       return;
     }
 
@@ -552,7 +552,7 @@ export default function CreateProjectModal({
         if (projectTeamsError) {
           console.error("Error creating project teams:", projectTeamsError);
           // Don't throw - project was created successfully
-          toast.error("Projeto criado, mas houve erro ao associar times");
+          toast.error("Projeto criado, mas houve erro ao associar setores");
         }
       }
 
@@ -1055,7 +1055,7 @@ export default function CreateProjectModal({
             <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1 }}>
               <Groups sx={{ color: "#6366f1", fontSize: 20 }} />
               <Typography variant="body2" fontWeight={600} color="text.secondary">
-                Times Responsáveis
+                Setores Responsáveis
               </Typography>
               <Chip
                 label="Obrigatório"
@@ -1075,14 +1075,14 @@ export default function CreateProjectModal({
                   "&.Mui-focused": { color: selectedTeams.length === 0 ? "#ef4444" : "#6366f1" },
                 }}
               >
-                Selecione os times *
+                Selecione os setores *
               </InputLabel>
               <Select
                 labelId="teams-select-label"
                 multiple
                 value={selectedTeams}
                 onChange={(e) => setSelectedTeams(e.target.value as string[])}
-                input={<OutlinedInput label="Selecione os times *" />}
+                input={<OutlinedInput label="Selecione os setores *" />}
                 disabled={teamsLoading}
                 renderValue={(selected) => (
                   <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5 }}>
@@ -1135,12 +1135,12 @@ export default function CreateProjectModal({
                 {teamsLoading ? (
                   <MenuItem disabled>
                     <CircularProgress size={20} sx={{ mr: 1 }} />
-                    Carregando times...
+                    Carregando setores...
                   </MenuItem>
                 ) : teams.length === 0 ? (
                   <MenuItem disabled>
                     <Typography variant="body2" color="text.secondary">
-                      Nenhum time disponível
+                      Nenhum setor disponível
                     </Typography>
                   </MenuItem>
                 ) : (
@@ -1167,8 +1167,8 @@ export default function CreateProjectModal({
               sx={{ display: "block", mt: 1 }}
             >
               {selectedTeams.length === 0
-                ? "É necessário selecionar pelo menos um time para criar o projeto."
-                : "Somente membros destes times terão acesso ao projeto."}
+                ? "É necessário selecionar pelo menos um setor para criar o projeto."
+                : "Somente membros destes setores terão acesso ao projeto."}
             </Typography>
           </Box>
 
@@ -1209,7 +1209,7 @@ export default function CreateProjectModal({
               >
                 <Groups sx={{ fontSize: 32, color: "rgba(99,102,241,0.3)" }} />
                 <Typography variant="body2" color="text.disabled" fontWeight={500}>
-                  Selecione os times acima
+                  Selecione os setores acima
                 </Typography>
                 <Typography variant="caption" color="text.disabled">
                   Os membros aparecerão aqui para você configurar a participação
@@ -1295,7 +1295,7 @@ export default function CreateProjectModal({
                 }}
               >
                 <Typography variant="body2" color="text.disabled">
-                  Nenhum membro encontrado nos times selecionados
+                  Nenhum membro encontrado nos setores selecionados
                 </Typography>
               </Box>
             ) : (
@@ -1541,7 +1541,7 @@ export default function CreateProjectModal({
                   renderInput={(params) => (
                     <TextField
                       {...params}
-                      placeholder="Adicionar pessoa fora dos times..."
+                      placeholder="Adicionar pessoa fora dos setores..."
                       InputProps={{
                         ...params.InputProps,
                         startAdornment: (
@@ -1604,7 +1604,7 @@ export default function CreateProjectModal({
             )}
 
             <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1 }}>
-              Defina quais membros dos times selecionados participarão deste projeto e qual será
+              Defina quais membros dos setores selecionados participarão deste projeto e qual será
               sua função — a mesma pessoa pode ter funções diferentes em cada projeto.
             </Typography>
           </Box>

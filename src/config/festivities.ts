@@ -1,4 +1,4 @@
-// ============================================================
+﻿// ============================================================
 // FESTIVITY CONFIG
 //
 // The badge auto-switches to the nearest upcoming event
@@ -222,7 +222,7 @@ const NEW_YEAR_2027: Festivity = {
   adaMessage: (d) =>
     d > 0
       ? `Faltam ${d} dia${d !== 1 ? "s" : ""} para o Ano Novo! Que 2027 traga projetos incríveis e muito sucesso! 🥂🎊`
-      : "Feliz Ano Novo! Que 2027 seja um ano extraordinário para você e seu time! 🎆🥂",
+      : "Feliz Ano Novo! Que 2027 seja um ano extraordinário para você e seu setor! 🎆🥂",
   gradientStart: "#1E1B4B",
   gradientEnd: "#E94560",
   adaExpression: "🎊",
@@ -398,7 +398,7 @@ const NEW_YEAR_2028: Festivity = {
   adaMessage: (d) =>
     d > 0
       ? `Faltam ${d} dia${d !== 1 ? "s" : ""} para o Ano Novo! Que 2028 traga projetos incríveis e muito sucesso! 🥂🎊`
-      : "Feliz Ano Novo! Que 2028 seja um ano extraordinário para você e seu time! 🎆🥂",
+      : "Feliz Ano Novo! Que 2028 seja um ano extraordinário para você e seu setor! 🎆🥂",
   gradientStart: "#1E1B4B",
   gradientEnd: "#E94560",
   adaExpression: "🎊",

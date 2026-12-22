@@ -1,4 +1,4 @@
-/**
+﻿/**
  * humandService
  *
  * Single-responsibility service for:
@@ -94,7 +94,7 @@ export function buildMilestoneMessage({
 
   return (
     `${header}\n\n` +
-    `Continue com o ótimo trabalho! O time conta com você para realização de mais um projeto para entregar cuidado com maior qualidade e eficiência à população. 🏥🌟\n\n`
+    `Continue com o ótimo trabalho! o setor conta com você para realização de mais um projeto para entregar cuidado com maior qualidade e eficiência à população. 🏥🌟\n\n`
   );
 }
 

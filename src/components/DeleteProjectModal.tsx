@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+﻿import { useState, useEffect } from "react";
 import {
   Dialog,
   DialogTitle,
@@ -328,7 +328,7 @@ export default function DeleteProjectModal({
                 </Typography>
               </li>
               <li>
-                <Typography variant="body2">Associações com times</Typography>
+                <Typography variant="body2">Associações com setores</Typography>
               </li>
             </Box>
           </Box>

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+﻿import { useState, useEffect } from "react";
 import {
   Dialog,
   DialogContent,
@@ -304,7 +304,7 @@ export default function TeamMemberDetailModal({
             {[
               {
                 icon: <Groups />,
-                label: "Times",
+                label: "Setores",
                 value: stats?.teamsCount ?? "-",
                 color: "#6366f1",
               },

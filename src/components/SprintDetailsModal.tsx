@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react'
+﻿import { useState, useEffect, useCallback, useMemo } from 'react'
 import {
   Box,
   Typography,
@@ -1197,7 +1197,7 @@ export default function SprintDetailsModal({ open, onClose, sprint }: SprintDeta
         doc.setTextColor(...grayColor)
         doc.setFontSize(11)
         doc.setFont('helvetica', 'normal')
-        doc.text('Humor do Time:', margin + 10, yPosition + 9)
+        doc.text('Humor do Setor:', margin + 10, yPosition + 9)
         doc.setTextColor(...(moodColors[retroMoodRating] || grayColor))
         doc.setFont('helvetica', 'bold')
         doc.text(moodLabels[retroMoodRating] || 'Não avaliado', margin + 55, yPosition + 9)

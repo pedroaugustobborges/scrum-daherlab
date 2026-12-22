@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+﻿import { useState, useEffect } from 'react'
 import {
   TextField,
   Button,
@@ -132,7 +132,7 @@ export default function AddTeamMembersModal({
     } catch (error: any) {
       console.error('Error adding member:', error)
       if (error.code === '23505') {
-        toast.error('Este usuário já é membro do time')
+        toast.error('Este usuário já é membro do setor')
       } else {
         toast.error('Erro ao adicionar membro')
       }
@@ -285,7 +285,7 @@ export default function AddTeamMembersModal({
             <TextField
               fullWidth
               select
-              label="Função no Time"
+              label="Função no Setor"
               value={selectedRole}
               onChange={(e) => setSelectedRole(e.target.value)}
             >

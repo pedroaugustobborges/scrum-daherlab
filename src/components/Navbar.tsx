@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+﻿import React, { useState, useEffect, useMemo } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import {
   AppBar,
@@ -117,7 +117,7 @@ export default function Navbar() {
     { label: "Painel", path: "/dashboard", icon: <Dashboard /> },
     { label: "Planner", path: "/planner", icon: <ViewKanban /> },
     { label: "Calendário", path: "/calendar", icon: <CalendarMonth /> },
-    { label: "Times", path: "/teams", icon: <People /> },
+    { label: "Setores", path: "/teams", icon: <People /> },
     { label: "daher.lab", path: "/scrum-guide", icon: <MenuBook /> },
   ];
 

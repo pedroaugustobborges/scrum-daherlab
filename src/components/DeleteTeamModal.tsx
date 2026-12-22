@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+﻿import { useState, useEffect } from "react";
 import {
   Dialog,
   DialogTitle,
@@ -109,7 +109,7 @@ export default function DeleteTeamModal({
         projects: 0,
         tasks: 0,
         loading: false,
-        error: "Erro ao verificar dados associados ao time",
+        error: "Erro ao verificar dados associados ao setor",
       });
     }
   };
@@ -187,7 +187,7 @@ export default function DeleteTeamModal({
       >
         <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
           <Warning sx={{ fontSize: 28 }} />
-          Excluir Time
+          Excluir Setor
         </Box>
         <IconButton
           onClick={handleClose}
@@ -233,7 +233,7 @@ export default function DeleteTeamModal({
               sx={{ mb: 3, "& .MuiAlert-icon": { color: "#dc2626" } }}
             >
               <Typography fontWeight={600}>
-                Não é possível excluir este time
+                Não é possível excluir este setor
               </Typography>
             </Alert>
 
@@ -319,7 +319,7 @@ export default function DeleteTeamModal({
             </Box>
 
             <Typography variant="body1" color="text.secondary" sx={{ mb: 2 }}>
-              O time <strong>"{team?.name}"</strong> possui{" "}
+              o setor <strong>"{team?.name}"</strong> possui{" "}
               <strong>{blockingText}</strong> vinculados. Para excluí-lo, remova
               primeiro cada item individualmente.
             </Typography>
@@ -336,7 +336,7 @@ export default function DeleteTeamModal({
             >
               <strong>Dica:</strong> Acesse os projetos vinculados, exclua as
               tarefas e histórias de usuário primeiro, e depois retorne para
-              excluir o time.
+              excluir o setor.
             </Typography>
           </Box>
         ) : (
@@ -352,7 +352,7 @@ export default function DeleteTeamModal({
             </Alert>
 
             <Typography variant="body1" sx={{ mb: 2 }}>
-              Você está prestes a excluir permanentemente o time:
+              Você está prestes a excluir permanentemente o setor:
             </Typography>
 
             <Box
@@ -370,12 +370,12 @@ export default function DeleteTeamModal({
             </Box>
 
             <Typography variant="body2" color="text.secondary">
-              Ao confirmar, todos os dados relacionados a este time serão
+              Ao confirmar, todos os dados relacionados a este setor serão
               excluídos permanentemente, incluindo:
             </Typography>
             <Box component="ul" sx={{ mt: 1, pl: 2, color: "text.secondary" }}>
               <li>
-                <Typography variant="body2">Membros do time</Typography>
+                <Typography variant="body2">Membros do setor</Typography>
               </li>
               <li>
                 <Typography variant="body2">
@@ -430,7 +430,7 @@ export default function DeleteTeamModal({
               "&:disabled": { bgcolor: "rgba(220, 38, 38, 0.5)" },
             }}
           >
-            {deleting ? "Excluindo..." : "Excluir Time"}
+            {deleting ? "Excluindo..." : "Excluir Setor"}
           </Button>
         )}
       </DialogActions>

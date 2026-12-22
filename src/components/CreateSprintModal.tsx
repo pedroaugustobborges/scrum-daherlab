@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+﻿import { useState, useEffect } from "react";
 import {
   TextField,
   Button,
@@ -178,7 +178,7 @@ export default function CreateSprintModal({
     e.preventDefault();
 
     if (!formData.team_id) {
-      toast.error("Por favor, selecione um time");
+      toast.error("Por favor, selecione um setor");
       return;
     }
 
@@ -256,7 +256,7 @@ export default function CreateSprintModal({
                 <TextField
                   fullWidth
                   select
-                  label="Time"
+                  label="Setor"
                   value={formData.team_id}
                   onChange={(e) => handleChange("team_id", e.target.value)}
                   required
@@ -269,7 +269,7 @@ export default function CreateSprintModal({
                   }}
                 >
                   {teams.length === 0 ? (
-                    <MenuItem disabled>Nenhum time disponível</MenuItem>
+                    <MenuItem disabled>Nenhum setor disponível</MenuItem>
                   ) : (
                     teams.map((team) => (
                       <MenuItem key={team.id} value={team.id}>

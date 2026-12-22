@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+﻿import { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Box,
@@ -914,7 +914,7 @@ export default function Projects() {
               <Grid container spacing={2}>
                 <Grid item xs={12} md={6}>
                   <FormControl fullWidth>
-                    <InputLabel id="teams-filter-label">Times</InputLabel>
+                    <InputLabel id="teams-filter-label">Setores</InputLabel>
                     <Select
                       labelId="teams-filter-label"
                       multiple
@@ -922,7 +922,7 @@ export default function Projects() {
                       onChange={(e) =>
                         handleFilterChange("teams", e.target.value)
                       }
-                      input={<OutlinedInput label="Times" />}
+                      input={<OutlinedInput label="Setores" />}
                       renderValue={(selected) => (
                         <Box
                           sx={{ display: "flex", flexWrap: "wrap", gap: 0.5 }}

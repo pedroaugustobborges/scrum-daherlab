@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+﻿import { useState, useEffect, useCallback, useRef } from "react";
 import {
   TextField,
   Button,
@@ -81,19 +81,19 @@ export default function CreateTeamModal({
     // Carnaval (Janeiro e Fevereiro)
 
     if (month === 0 || month === 1) {
-      return "Que tal um nome de time pronto para o Carnaval?";
+      return "Que tal um nome de setor pronto para o Carnaval?";
     } // Festa Junina (Maio e Junho)
     if (month === 4 || month === 5) {
-      return "Que tal um nome de time pronto para as festas juninas?";
+      return "Que tal um nome de setor pronto para as festas juninas?";
     } // Férias (Julho)
     if (month === 6) {
-      return "Que tal um nome de time pronto para as férias escolares?";
+      return "Que tal um nome de setor pronto para as férias escolares?";
     } // Halloween (Outubro)
     if (month === 9) {
-      return "Que tal um nome de time pronto para o Halloween?";
+      return "Que tal um nome de setor pronto para o Halloween?";
     } // Fim de Ano (Dezembro)
     if (month === 11) {
-      return "Que tal um nome de time pronto para as festas de fim de ano?";
+      return "Que tal um nome de setor pronto para as festas de fim de ano?";
     } // Default
 
     return "Que tal o nome?";
@@ -256,12 +256,12 @@ export default function CreateTeamModal({
     e.preventDefault();
 
     if (!formData.name.trim()) {
-      toast.error("Por favor, informe o nome do time");
+      toast.error("Por favor, informe o Nome do Setor");
       return;
     }
 
     if (selectedMembers.length === 0) {
-      toast.error("Por favor, adicione pelo menos um membro ao time");
+      toast.error("Por favor, adicione pelo menos um membro ao setor");
       return;
     }
 
@@ -296,7 +296,7 @@ export default function CreateTeamModal({
 
       if (membersError) throw membersError;
 
-      toast.success("Time criado com sucesso!");
+      toast.success("Setor criado com sucesso!");
       setFormData({
         name: "",
         description: "",
@@ -306,24 +306,24 @@ export default function CreateTeamModal({
       onClose();
     } catch (error) {
       console.error("Error creating team:", error);
-      toast.error("Erro ao criar time");
+      toast.error("Erro ao Criar Setor");
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <Modal open={open} onClose={onClose} title="Criar Novo Time" maxWidth="md">
+    <Modal open={open} onClose={onClose} title="Criar Novo Setor" maxWidth="md">
       <form onSubmit={handleSubmit}>
         <Stack spacing={3} sx={{ pt: 2 }}>
           <Box>
             <TextField
               fullWidth
-              label="Nome do Time"
+              label="Nome do Setor"
               value={formData.name}
               onChange={(e) => handleNameChangeWithAI(e.target.value)}
               required
-              placeholder="Ex: Time de Desenvolvimento Backend"
+              placeholder="Ex: Setor de Desenvolvimento Backend"
               InputProps={{
                 startAdornment: (
                   <InputAdornment position="start">
@@ -488,7 +488,7 @@ export default function CreateTeamModal({
                   }}
                 >
                   <AutoAwesome sx={{ fontSize: 14 }} />
-                  Digite o nome do time para receber uma sugestão divertida da
+                  Digite o Nome do Setor para receber uma sugestão divertida da
                   IA
                 </Typography>
               )}
@@ -501,7 +501,7 @@ export default function CreateTeamModal({
             onChange={(e) => handleChange("description", e.target.value)}
             multiline
             rows={3}
-            placeholder="Descreva as responsabilidades e foco do time..."
+            placeholder="Descreva as responsabilidades e foco do setor..."
             InputProps={{
               startAdornment: (
                 <InputAdornment
@@ -539,7 +539,7 @@ export default function CreateTeamModal({
               }}
             >
               <Typography variant="subtitle1" fontWeight={700}>
-                Membros do Time *
+                Membros do setor *
               </Typography>
               <Chip
                 label={`${selectedMembers.length} membro${
@@ -564,7 +564,7 @@ export default function CreateTeamModal({
                 }}
               >
                 <Typography variant="body2" color="error">
-                  Adicione pelo menos um membro para criar o time
+                  Adicione pelo menos um membro para criar o setor
                 </Typography>
               </Box>
             ) : (
@@ -788,7 +788,7 @@ export default function CreateTeamModal({
               color="text.secondary"
               sx={{ display: "block", mt: 0.75 }}
             >
-              Clique no membro para adicioná-lo ao time
+              Clique no membro para adicioná-lo ao setor
             </Typography>
           </Box>
 
@@ -841,7 +841,7 @@ export default function CreateTeamModal({
                 fontSize: "1rem",
               }}
             >
-              {loading ? "Criando..." : "Criar Time"}
+              {loading ? "Criando..." : "Criar Setor"}
             </Button>
           </Box>
         </Stack>

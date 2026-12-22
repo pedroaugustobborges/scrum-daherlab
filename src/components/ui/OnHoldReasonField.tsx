@@ -1,4 +1,4 @@
-import {
+﻿import {
   Box,
   Chip,
   Collapse,
@@ -81,7 +81,7 @@ export default function OnHoldReasonField({
           error={hasError}
           helperText={
             hasError
-              ? "Escreva de forma profissional, pois a Ada enviará essa informação para todo o time."
+              ? "Escreva de forma profissional, pois a Ada enviará essa informação para todo o setor."
               : ""
           }
           sx={{

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+﻿import { useMemo, useState } from "react";
 import {
   Box,
   Typography,
@@ -56,7 +56,7 @@ function generateAdaMessage(
 
   if (!hasData) {
     parts.push(
-      `Este parece ser um novo começo para o time. Estabelecer rituais de retrospectiva ajudará a construir uma cultura de melhoria contínua.`,
+      `Este parece ser um novo começo para o setor. Estabelecer rituais de retrospectiva ajudará a construir uma cultura de melhoria contínua.`,
     );
   } else {
     const topImprovements = improvementPoints.slice(0, 3);
@@ -65,11 +65,11 @@ function generateAdaMessage(
     // Opening based on mood
     if (moodRating >= 4) {
       parts.push(
-        `O time encerrou a ${sprintName} com energia positiva. Ótimo sinal para manter o ritmo neste novo ciclo.`,
+        `O setor encerrou a ${sprintName} com energia positiva. Ótimo sinal para manter o ritmo neste novo ciclo.`,
       );
     } else if (moodRating === 3) {
       parts.push(
-        `Analisando a ${sprintName}, identifiquei oportunidades de evolução que podem elevar a performance do time.`,
+        `Analisando a ${sprintName}, identifiquei oportunidades de evolução que podem elevar a performance do setor.`,
       );
     } else if (moodRating > 0) {
       parts.push(
@@ -86,7 +86,7 @@ function generateAdaMessage(
       const improvementTexts = topImprovements.map((item) => item.content);
       if (improvementTexts.length === 1) {
         parts.push(
-          `O time identificou como ponto de melhoria: "${improvementTexts[0]}".`,
+          `O setor identificou como ponto de melhoria: "${improvementTexts[0]}".`,
         );
       } else {
         parts.push(

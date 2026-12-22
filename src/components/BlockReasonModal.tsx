@@ -1,4 +1,4 @@
-import { useState, forwardRef } from "react";
+﻿import { useState, forwardRef } from "react";
 import {
   Dialog,
   DialogContent,
@@ -182,7 +182,7 @@ export default function BlockReasonModal({
 
         <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
           Para bloquear esta história, é necessário informar o motivo. Este
-          comentário será registrado e ficará visível para o time.
+          comentário será registrado e ficará visível para o setor.
         </Typography>
 
         <TextField

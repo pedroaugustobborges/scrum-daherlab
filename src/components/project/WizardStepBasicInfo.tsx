@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo } from 'react'
+﻿import { useState, useEffect, useRef, useMemo } from 'react'
 import {
   Autocomplete,
   Box,
@@ -164,7 +164,7 @@ export default function WizardStepBasicInfo({
       }
     } catch (error) {
       console.error('Error fetching teams:', error)
-      toast.error('Erro ao carregar times')
+      toast.error('Erro ao carregar setores')
     } finally {
       setTeamsLoading(false)
     }
@@ -374,7 +374,7 @@ export default function WizardStepBasicInfo({
           error={!data.description.trim()}
           helperText={
             !data.description.trim()
-              ? 'Uma boa descrição ajuda o time a entender o propósito do projeto.'
+              ? 'Uma boa descrição ajuda o setor a entender o propósito do projeto.'
               : ''
           }
           sx={{
@@ -490,12 +490,12 @@ export default function WizardStepBasicInfo({
         ))}
       </TextField>
 
-      {/* Times Responsáveis */}
+      {/* Setores Responsáveis */}
       <Box>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
           <Groups sx={{ color: '#6366f1', fontSize: 20 }} />
           <Typography variant="body2" fontWeight={600} color="text.secondary">
-            Times Responsáveis
+            Setores Responsáveis
           </Typography>
           <Chip
             label="Obrigatório"
@@ -509,7 +509,7 @@ export default function WizardStepBasicInfo({
           />
         </Box>
         <FormControl fullWidth error={data.selectedTeams.length === 0}>
-          <InputLabel id="teams-select-label">Selecione os times *</InputLabel>
+          <InputLabel id="teams-select-label">Selecione os setores *</InputLabel>
           <Select
             labelId="teams-select-label"
             multiple
@@ -517,7 +517,7 @@ export default function WizardStepBasicInfo({
             onChange={(e) =>
               onChange({ selectedTeams: e.target.value as string[] })
             }
-            input={<OutlinedInput label="Selecione os times *" />}
+            input={<OutlinedInput label="Selecione os setores *" />}
             disabled={teamsLoading}
             renderValue={(selected) => (
               <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
@@ -542,12 +542,12 @@ export default function WizardStepBasicInfo({
             {teamsLoading ? (
               <MenuItem disabled>
                 <CircularProgress size={20} sx={{ mr: 1 }} />
-                Carregando times...
+                Carregando setores...
               </MenuItem>
             ) : teams.length === 0 ? (
               <MenuItem disabled>
                 <Typography variant="body2" color="text.secondary">
-                  Nenhum time disponível
+                  Nenhum setor disponível
                 </Typography>
               </MenuItem>
             ) : (
@@ -572,8 +572,8 @@ export default function WizardStepBasicInfo({
           sx={{ display: 'block', mt: 1 }}
         >
           {data.selectedTeams.length === 0
-            ? 'É necessário selecionar pelo menos um time para criar o projeto.'
-            : 'Somente membros destes times terão acesso ao projeto.'}
+            ? 'É necessário selecionar pelo menos um setor para criar o projeto.'
+            : 'Somente membros destes setores terão acesso ao projeto.'}
         </Typography>
       </Box>
 
@@ -644,7 +644,7 @@ export default function WizardStepBasicInfo({
           >
             <Groups sx={{ fontSize: 32, color: 'rgba(99,102,241,0.3)' }} />
             <Typography variant="body2" color="text.disabled" fontWeight={500}>
-              Selecione os times acima
+              Selecione os setores acima
             </Typography>
             <Typography variant="caption" color="text.disabled">
               Os membros aparecerão aqui para configurar a participação
@@ -663,7 +663,7 @@ export default function WizardStepBasicInfo({
             }}
           >
             <Typography variant="body2" color="text.disabled">
-              Nenhum membro encontrado nos times selecionados
+              Nenhum membro encontrado nos setores selecionados
             </Typography>
           </Box>
 
@@ -883,7 +883,7 @@ export default function WizardStepBasicInfo({
               renderInput={(params) => (
                 <TextField
                   {...params}
-                  placeholder="Adicionar pessoa fora dos times..."
+                  placeholder="Adicionar pessoa fora dos setores..."
                   InputProps={{
                     ...params.InputProps,
                     startAdornment: (
@@ -946,7 +946,7 @@ export default function WizardStepBasicInfo({
         )}
 
         <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
-          Escolha quais membros participarão deste projeto e sua função — independente do papel no time.
+          Escolha quais membros participarão deste projeto e sua função — independente do papel no setor.
         </Typography>
       </Box>
 

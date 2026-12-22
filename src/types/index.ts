@@ -1,4 +1,4 @@
-import { User } from '@supabase/supabase-js'
+﻿import { User } from '@supabase/supabase-js'
 
 // Re-export all hybrid types
 export * from './hybrid'
@@ -100,5 +100,5 @@ export const WIDGET_LABELS: Record<WidgetType, string> = {
   taskDistribution: 'Status das Tarefas',
   recentActivity: 'Atividade Recente',
   productivityTrend: 'Produtividade Semanal',
-  teamWorkload: 'Carga do Time',
+  teamWorkload: 'Carga do Setor',
 }

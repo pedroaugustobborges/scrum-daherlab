@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react'
+﻿import { useState, useEffect, useCallback, useRef } from 'react'
 import {
   TextField,
   Button,
@@ -111,19 +111,19 @@ export default function EditTeamModal({
   const getSeasonalTitle = () => {
     const month = new Date().getMonth()
     if (month === 0 || month === 1) {
-      return 'Que tal um nome de time pronto para o Carnaval?'
+      return 'Que tal um nome de setor pronto para o Carnaval?'
     }
     if (month === 4 || month === 5) {
-      return 'Que tal um nome de time pronto para as festas juninas?'
+      return 'Que tal um nome de setor pronto para as festas juninas?'
     }
     if (month === 6) {
-      return 'Que tal um nome de time pronto para as férias escolares?'
+      return 'Que tal um nome de setor pronto para as férias escolares?'
     }
     if (month === 9) {
-      return 'Que tal um nome de time pronto para o Halloween?'
+      return 'Que tal um nome de setor pronto para o Halloween?'
     }
     if (month === 11) {
-      return 'Que tal um nome de time pronto para as festas de fim de ano?'
+      return 'Que tal um nome de setor pronto para as festas de fim de ano?'
     }
     return 'Que tal o nome?'
   }
@@ -239,7 +239,7 @@ export default function EditTeamModal({
       }
     } catch (error) {
       console.error('Error fetching data:', error)
-      toast.error('Erro ao carregar dados do time')
+      toast.error('Erro ao carregar dados do setor')
     } finally {
       setLoadingData(false)
     }
@@ -251,7 +251,7 @@ export default function EditTeamModal({
 
   const handleSaveTeamInfo = async () => {
     if (!formData.name.trim()) {
-      toast.error('Por favor, informe o nome do time')
+      toast.error('Por favor, informe o Nome do Setor')
       return
     }
 
@@ -268,11 +268,11 @@ export default function EditTeamModal({
 
       if (error) throw error
 
-      toast.success('Time atualizado com sucesso!')
+      toast.success('Setor Atualizado com sucesso!')
       onSuccess()
     } catch (error) {
       console.error('Error updating team:', error)
-      toast.error('Erro ao atualizar time')
+      toast.error('Erro ao atualizar setor')
     } finally {
       setLoading(false)
     }
@@ -305,7 +305,7 @@ export default function EditTeamModal({
     } catch (error: any) {
       console.error('Error adding member:', error)
       if (error.code === '23505') {
-        toast.error('Este usuário já é membro do time')
+        toast.error('Este usuário já é membro do setor')
       } else {
         toast.error('Erro ao adicionar membro')
       }
@@ -338,7 +338,7 @@ export default function EditTeamModal({
   }
 
   return (
-    <Modal open={open} onClose={onClose} title={`Editar Time - ${teamName}`} maxWidth="md">
+    <Modal open={open} onClose={onClose} title={`Editar Setor - ${teamName}`} maxWidth="md">
       {loadingData ? (
         <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
           <CircularProgress />
@@ -374,11 +374,11 @@ export default function EditTeamModal({
               <Box>
                 <TextField
                   fullWidth
-                  label="Nome do Time"
+                  label="Nome do Setor"
                   value={formData.name}
                   onChange={(e) => handleNameChangeWithAI(e.target.value)}
                   required
-                  placeholder="Ex: Time de Desenvolvimento Backend"
+                  placeholder="Ex: Setor de Desenvolvimento Backend"
                   InputProps={{
                     startAdornment: (
                       <InputAdornment position="start">
@@ -541,7 +541,7 @@ export default function EditTeamModal({
                       }}
                     >
                       <AutoAwesome sx={{ fontSize: 14 }} />
-                      Digite o nome do time para receber uma sugestão divertida da IA
+                      Digite o Nome do Setor para receber uma sugestão divertida da IA
                     </Typography>
                   )}
               </Box>
@@ -553,7 +553,7 @@ export default function EditTeamModal({
                 onChange={(e) => handleChange('description', e.target.value)}
                 multiline
                 rows={3}
-                placeholder="Descreva as responsabilidades e foco do time..."
+                placeholder="Descreva as responsabilidades e foco do setor..."
                 InputProps={{
                   startAdornment: (
                     <InputAdornment position="start" sx={{ alignSelf: 'flex-start', mt: 2 }}>
@@ -735,7 +735,7 @@ export default function EditTeamModal({
                   <TextField
                     fullWidth
                     select
-                    label="Função no Time"
+                    label="Função no Setor"
                     value={selectedRole}
                     onChange={(e) => setSelectedRole(e.target.value)}
                   >

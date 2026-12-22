@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+﻿import { useState, useEffect } from 'react'
 import {
   Box,
   Typography,
@@ -200,7 +200,7 @@ export default function TeamProjectsModal({
     <Modal
       open={open}
       onClose={onClose}
-      title={`Projetos do Time - ${team.name}`}
+      title={`Projetos do Setor - ${team.name}`}
       maxWidth="lg"
     >
       {loading ? (
@@ -223,7 +223,7 @@ export default function TeamProjectsModal({
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 2 }}>
                 <Groups sx={{ color: '#6366f1' }} />
                 <Typography variant="subtitle1" fontWeight={700}>
-                  Membros do Time ({teamMembers.length})
+                  Membros do setor ({teamMembers.length})
                 </Typography>
               </Box>
               <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
@@ -264,7 +264,7 @@ export default function TeamProjectsModal({
                 Nenhum projeto encontrado
               </Typography>
               <Typography variant="body2" color="text.secondary">
-                Este time ainda não está associado a nenhum projeto
+                este setor ainda não está associado a nenhum projeto
               </Typography>
             </Box>
           ) : (

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+﻿import { useState, useEffect } from 'react'
 import { Box, Typography, Paper, Chip, CircularProgress, useTheme } from '@mui/material'
 import {
   BarChart,
@@ -180,7 +180,7 @@ export default function VelocityChart({ teamId, projectId, currentSprintId }: Ve
           Sem dados de velocity
         </Typography>
         <Typography variant="body2" color="text.secondary">
-          Complete alguns sprints para ver o histórico de velocity do time
+          Complete alguns sprints para ver o histórico de velocity do setor
         </Typography>
       </Paper>
     )
@@ -216,7 +216,7 @@ export default function VelocityChart({ teamId, projectId, currentSprintId }: Ve
           </Box>
           <Box>
             <Typography variant="h6" fontWeight={700}>
-              Velocity do Time
+              velocity do setor
             </Typography>
             <Typography variant="caption" color="text.secondary">
               Últimos {velocityData.length} sprints
@@ -325,8 +325,8 @@ export default function VelocityChart({ teamId, projectId, currentSprintId }: Ve
       >
         <Typography variant="body2" fontWeight={600} sx={{ color: '#10b981' }}>
           💡 Insight: {averageVelocity > 0
-            ? `O time tem uma velocity média de ${averageVelocity} pontos por sprint. Use este valor para planejar futuros sprints.`
-            : 'Complete mais sprints para calcular a velocity média do time.'}
+            ? `O setor tem uma velocity média de ${averageVelocity} pontos por sprint. Use este valor para planejar futuros sprints.`
+            : 'Complete mais sprints para calcular a velocity média do setor.'}
         </Typography>
       </Box>
     </Paper>

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+﻿import { useState, useEffect } from "react";
 import {
   Dialog,
   DialogContent,
@@ -539,7 +539,7 @@ export default function DashboardFilterModal({ open, onClose, value, onApply }: 
           <>
             <Box sx={{ height: "1px", bgcolor: divC }} />
             <Box>
-              <SectionLabel icon={Groups} label="Times" color="#7c3aed" />
+              <SectionLabel icon={Groups} label="Setores" color="#7c3aed" />
               <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
                 <Box
                   onClick={() => setDraft((prev) => ({ ...prev, teamIds: [] }))}

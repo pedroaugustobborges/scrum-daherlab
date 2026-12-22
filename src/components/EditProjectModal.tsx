@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo } from "react";
+﻿import { useState, useEffect, useRef, useMemo } from "react";
 import {
   Autocomplete,
   TextField,
@@ -466,7 +466,7 @@ export default function EditProjectModal({
         });
       }
 
-      toast.success("Projeto atualizado com sucesso!");
+      toast.success("Projeto Atualizado com sucesso!");
       onSuccess();
       onClose();
     } catch (error) {
@@ -648,24 +648,24 @@ export default function EditProjectModal({
             />
           </Box>
 
-          {/* Times Responsáveis */}
+          {/* Setores Responsáveis */}
           <Box>
             <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1 }}>
               <Groups sx={{ color: "#6366f1", fontSize: 20 }} />
               <Typography variant="body2" fontWeight={600} color="text.secondary">
-                Times Responsáveis
+                Setores Responsáveis
               </Typography>
             </Box>
             <FormControl fullWidth>
               <InputLabel id="teams-select-label" sx={{ "&.Mui-focused": { color: "#6366f1" } }}>
-                Selecione os times
+                Selecione os setores
               </InputLabel>
               <Select
                 labelId="teams-select-label"
                 multiple
                 value={selectedTeams}
                 onChange={(e) => setSelectedTeams(e.target.value as string[])}
-                input={<OutlinedInput label="Selecione os times" />}
+                input={<OutlinedInput label="Selecione os setores" />}
                 disabled={teamsLoading}
                 renderValue={(selected) => (
                   <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5 }}>
@@ -702,12 +702,12 @@ export default function EditProjectModal({
                 {teamsLoading ? (
                   <MenuItem disabled>
                     <CircularProgress size={20} sx={{ mr: 1 }} />
-                    Carregando times...
+                    Carregando setores...
                   </MenuItem>
                 ) : teams.length === 0 ? (
                   <MenuItem disabled>
                     <Typography variant="body2" color="text.secondary">
-                      Nenhum time disponível
+                      Nenhum setor disponível
                     </Typography>
                   </MenuItem>
                 ) : (
@@ -789,7 +789,7 @@ export default function EditProjectModal({
               >
                 <Groups sx={{ fontSize: 32, color: "rgba(99,102,241,0.3)" }} />
                 <Typography variant="body2" color="text.disabled" fontWeight={500}>
-                  Selecione os times acima
+                  Selecione os setores acima
                 </Typography>
                 <Typography variant="caption" color="text.disabled">
                   Os membros aparecerão aqui para configurar a participação
@@ -1004,7 +1004,7 @@ export default function EditProjectModal({
                   renderInput={(params) => (
                     <TextField
                       {...params}
-                      placeholder="Adicionar pessoa fora dos times..."
+                      placeholder="Adicionar pessoa fora dos setores..."
                       InputProps={{
                         ...params.InputProps,
                         startAdornment: (
@@ -1067,7 +1067,7 @@ export default function EditProjectModal({
             )}
 
             <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1 }}>
-              Escolha quais membros participarão deste projeto e sua função — independente do papel no time.
+              Escolha quais membros participarão deste projeto e sua função — independente do papel no setor.
             </Typography>
           </Box>
 

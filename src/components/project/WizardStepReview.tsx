@@ -1,4 +1,4 @@
-import { Box, Typography, Paper, Chip, Divider, alpha } from '@mui/material'
+﻿import { Box, Typography, Paper, Chip, Divider, alpha } from '@mui/material'
 import {
   Assignment,
   CalendarToday,
@@ -176,12 +176,12 @@ export default function WizardStepReview({ data }: WizardStepReviewProps) {
             </Box>
             <Box>
               <Typography variant="caption" color="text.secondary">
-                Times
+                Setores
               </Typography>
               <Typography variant="body2" fontWeight={600}>
                 {data.selectedTeams.length > 0
-                  ? `${data.selectedTeams.length} time(s) selecionado(s)`
-                  : 'Nenhum time'}
+                  ? `${data.selectedTeams.length} setor(es) selecionado(s)`
+                  : 'Nenhum setor'}
               </Typography>
             </Box>
           </Box>

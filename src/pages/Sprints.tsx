@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react'
+﻿import { useState, useEffect, useMemo } from 'react'
 import {
   Box,
   Container,
@@ -542,13 +542,13 @@ export default function Sprints() {
                 </Grid>
                 <Grid item xs={12} md={6}>
                   <FormControl fullWidth>
-                    <InputLabel id="teams-filter-label">Times</InputLabel>
+                    <InputLabel id="teams-filter-label">Setores</InputLabel>
                     <Select
                       labelId="teams-filter-label"
                       multiple
                       value={filters.teams}
                       onChange={(e) => handleFilterChange('teams', e.target.value)}
-                      input={<OutlinedInput label="Times" />}
+                      input={<OutlinedInput label="Setores" />}
                       renderValue={(selected) => (
                         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
                           {selected.map((value) => {

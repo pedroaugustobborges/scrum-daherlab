@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react'
+﻿import { useState, useEffect, useMemo } from 'react'
 import {
   Box,
   Container,
@@ -198,7 +198,7 @@ export default function Teams() {
       setTeamProjectsMap(projectsMapping)
     } catch (error) {
       console.error('Error fetching teams:', error)
-      toast.error('Erro ao carregar times')
+      toast.error('Erro ao carregar setores')
     } finally {
       setLoading(false)
     }
@@ -239,12 +239,12 @@ export default function Teams() {
     try {
       const { error } = await supabase.from('teams').delete().eq('id', teamToDelete.id)
       if (error) throw error
-      toast.success('Time excluído com sucesso!')
+      toast.success('Setor excluído com sucesso!')
       handleCloseDeleteModal()
       await fetchTeams()
     } catch (error) {
       console.error('Error deleting team:', error)
-      toast.error('Erro ao excluir time')
+      toast.error('Erro ao Excluir Setor')
     }
   }
 
@@ -359,7 +359,7 @@ export default function Teams() {
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 4 }}>
           <Box>
             <Typography variant="h3" fontWeight={800} gutterBottom>
-              Times
+              Setores
             </Typography>
             <Typography variant="body1" color="text.secondary" sx={{ fontWeight: 500 }}>
               Organize e gerencie seus times de desenvolvimento
@@ -376,7 +376,7 @@ export default function Teams() {
               display: { xs: 'none', sm: 'flex' },
             }}
           >
-            Novo Time
+            Novo Setor
           </Button>
         </Box>
 
@@ -467,7 +467,7 @@ export default function Teams() {
               {/* Row 1: Search */}
               <TextField
                 fullWidth
-                placeholder="Buscar por nome do time..."
+                placeholder="Buscar por Nome do Setor..."
                 value={filters.search}
                 onChange={(e) => handleFilterChange('search', e.target.value)}
                 InputProps={{
@@ -719,7 +719,7 @@ export default function Teams() {
           >
             <Groups sx={{ fontSize: 80, color: '#6366f1', opacity: 0.3, mb: 2 }} />
             <Typography variant="h5" fontWeight={700} gutterBottom>
-              Nenhum time criado ainda
+              Nenhum setor criado ainda
             </Typography>
             <Typography variant="body1" color="text.secondary" sx={{ mb: 4, maxWidth: 500, mx: 'auto' }}>
               Crie times para organizar seus membros e gerenciar sprints de forma eficiente
@@ -731,7 +731,7 @@ export default function Teams() {
               onClick={() => setCreateModalOpen(true)}
               sx={{ px: 6, py: 1.5, fontSize: '1.1rem' }}
             >
-              Criar Primeiro Time
+              Criar Primeiro Setor
             </Button>
           </Box>
         ) : filteredTeams.length === 0 && hasActiveFilters ? (
@@ -747,7 +747,7 @@ export default function Teams() {
           >
             <Search sx={{ fontSize: 80, color: '#6366f1', opacity: 0.3, mb: 2 }} />
             <Typography variant="h5" fontWeight={700} gutterBottom>
-              Nenhum time encontrado
+              Nenhum setor encontrado
             </Typography>
             <Typography variant="body1" color="text.secondary" sx={{ mb: 4, maxWidth: 500, mx: 'auto' }}>
               Não encontramos times que correspondam aos filtros selecionados
@@ -816,7 +816,7 @@ export default function Teams() {
                             <People sx={{ color: 'white', fontSize: 24 }} />
                           </Box>
                           <Box sx={{ display: 'flex', gap: 1 }}>
-                            <Tooltip title="Editar Time">
+                            <Tooltip title="Editar Setor">
                               <IconButton
                                 onClick={(e) => {
                                   e.stopPropagation()
@@ -832,7 +832,7 @@ export default function Teams() {
                                 <Edit sx={{ color: '#6366f1' }} />
                               </IconButton>
                             </Tooltip>
-                            <Tooltip title="Excluir Time">
+                            <Tooltip title="Excluir Setor">
                               <IconButton
                                 onClick={(e) => {
                                   e.stopPropagation()
@@ -1046,7 +1046,7 @@ export default function Teams() {
                         </TableCell>
                         <TableCell align="right" sx={{ py: 2.5 }}>
                           <Box sx={{ display: 'flex', gap: 1, justifyContent: 'flex-end' }}>
-                            <Tooltip title="Editar Time">
+                            <Tooltip title="Editar Setor">
                               <IconButton
                                 size="small"
                                 onClick={(e) => {
@@ -1061,7 +1061,7 @@ export default function Teams() {
                                 <Edit sx={{ color: '#6366f1', fontSize: 18 }} />
                               </IconButton>
                             </Tooltip>
-                            <Tooltip title="Excluir Time">
+                            <Tooltip title="Excluir Setor">
                               <IconButton
                                 size="small"
                                 onClick={(e) => {

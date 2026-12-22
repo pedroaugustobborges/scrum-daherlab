@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+﻿import { useState, useEffect, useRef } from "react";
 import { Box, Typography, Collapse } from "@mui/material";
 import { ExpandMore, Groups, Check } from "@mui/icons-material";
 import { useTheme as useMUITheme } from "@mui/material/styles";
@@ -62,10 +62,10 @@ export default function TeamFilter({ value, onChange }: TeamFilterProps) {
 
   const label =
     selectedCount === 0
-      ? "Todos os times"
+      ? "Todos os setores"
       : selectedCount === 1
-        ? (teams.find((t) => t.id === value[0])?.name ?? "1 time")
-        : `${selectedCount} times`;
+        ? (teams.find((t) => t.id === value[0])?.name ?? "1 setor")
+        : `${selectedCount} setores`;
 
   const toggleTeam = (teamId: string) => {
     if (value.includes(teamId)) {
@@ -224,7 +224,7 @@ export default function TeamFilter({ value, onChange }: TeamFilterProps) {
                 lineHeight: 1,
               }}
             >
-              Todos os times
+              Todos os setores
             </Typography>
           </Box>
 
@@ -296,7 +296,7 @@ export default function TeamFilter({ value, onChange }: TeamFilterProps) {
                   variant="caption"
                   sx={{ color: "text.disabled", fontSize: "0.65rem" }}
                 >
-                  Clique em "Todos os times" para limpar
+                  Clique em "Todos os setores" para limpar
                 </Typography>
               </Box>
             </>

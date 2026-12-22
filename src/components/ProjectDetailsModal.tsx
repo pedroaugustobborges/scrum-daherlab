@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+﻿import { useState, useEffect, useRef } from "react";
 import {
   Box,
   Typography,
@@ -1828,7 +1828,7 @@ export default function ProjectDetailsModal({
           const adaMessages = {
             bronze: `Medalha de Bronze neste projeto para ${firstName}! 🥉 Com ${count} tarefa${count !== 1 ? "s" : ""} concluída${count !== 1 ? "s" : ""}, fica evidente o comprometimento com as entregas. Cada passo conta — e ${firstName} está claramente no caminho certo!`,
             silver: `Que conquista incrível! 🥈 ${firstName} recebeu a Medalha de Prata de forma mais que merecida: ${count} tarefas concluídas neste projeto revelam dedicação e consistência. ${firstName} é um pilar deste projeto!`,
-            gold: `${firstName} atingiu o mais alto nível! 🥇 A Medalha de Ouro celebra ${count} tarefas concluídas neste projeto — um feito que inspira todo o time. ${firstName} é um verdadeiro exemplo de comprometimento com este projeto. Orgulho!`,
+            gold: `${firstName} atingiu o mais alto nível! 🥇 A Medalha de Ouro celebra ${count} tarefas concluídas neste projeto — um feito que inspira todo o setor. ${firstName} é um verdadeiro exemplo de comprometimento com este projeto. Orgulho!`,
           };
           const glowColor = medal.color;
           const memberRole = roleConfig[medalModal.role] || roleConfig.member;

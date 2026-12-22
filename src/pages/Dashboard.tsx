@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+﻿import { useState, useEffect, useMemo } from "react";
 import {
   Box,
   Container,
@@ -175,20 +175,20 @@ const LARGE_WIDGETS: WidgetType[] = ["productivityTrend", "teamWorkload"];
 // Per-status gradient stops for the "Status das Tarefas" donut chart.
 // light = top/inner highlight, rich = bottom/outer depth, used in SVG linearGradient.
 const DONUT_GRADIENTS: Record<string, { light: string; rich: string }> = {
-  todo:        { light: "#cbd5e1", rich: "#475569" },
+  todo: { light: "#cbd5e1", rich: "#475569" },
   in_progress: { light: "#fde68a", rich: "#d97706" },
-  review:      { light: "#ddd6fe", rich: "#7c3aed" },
-  done:        { light: "#6ee7b7", rich: "#059669" },
-  blocked:     { light: "#fca5a5", rich: "#dc2626" },
+  review: { light: "#ddd6fe", rich: "#7c3aed" },
+  done: { light: "#6ee7b7", rich: "#059669" },
+  blocked: { light: "#fca5a5", rich: "#dc2626" },
 };
 
 // Piecewise-linear color stops for the team workload bar.
 // Each entry: [progressPct, lightShade, richShade, textColor]
 const PROGRESS_COLOR_STOPS: Array<[number, string, string, string]> = [
-  [0,   "#fca5a5", "#ef4444", "#dc2626"],
-  [30,  "#fdba74", "#f97316", "#ea580c"],
-  [55,  "#fcd34d", "#f59e0b", "#d97706"],
-  [75,  "#86efac", "#22c55e", "#16a34a"],
+  [0, "#fca5a5", "#ef4444", "#dc2626"],
+  [30, "#fdba74", "#f97316", "#ea580c"],
+  [55, "#fcd34d", "#f59e0b", "#d97706"],
+  [75, "#86efac", "#22c55e", "#16a34a"],
   [100, "#6ee7b7", "#10b981", "#059669"],
 ];
 
@@ -206,11 +206,15 @@ function lerpHex(a: string, b: string, t: number): string {
   return `rgb(${Math.round(ar + (br - ar) * t)},${Math.round(ag + (bg - ag) * t)},${Math.round(ab + (bb - ab) * t)})`;
 }
 
-function getProgressStyle(progress: number): { gradient: string; color: string } {
+function getProgressStyle(progress: number): {
+  gradient: string;
+  color: string;
+} {
   const p = Math.max(0, Math.min(100, progress));
   const stops = PROGRESS_COLOR_STOPS;
 
-  let lo = stops[0], hi = stops[stops.length - 1];
+  let lo = stops[0],
+    hi = stops[stops.length - 1];
   for (let i = 0; i < stops.length - 1; i++) {
     if (p >= stops[i][0] && p <= stops[i + 1][0]) {
       lo = stops[i];
@@ -223,8 +227,8 @@ function getProgressStyle(progress: number): { gradient: string; color: string }
   const t = range === 0 ? 0 : (p - lo[0]) / range;
 
   const light = lerpHex(lo[1], hi[1], t);
-  const rich  = lerpHex(lo[2], hi[2], t);
-  const text  = lerpHex(lo[3], hi[3], t);
+  const rich = lerpHex(lo[2], hi[2], t);
+  const text = lerpHex(lo[3], hi[3], t);
 
   return {
     gradient: `linear-gradient(90deg, ${light} 0%, ${rich} 100%)`,
@@ -259,7 +263,9 @@ export default function Dashboard() {
     color: string;
   } | null>(null);
   const [statusModalOpen, setStatusModalOpen] = useState(false);
-  const [dashboardFilters, setDashboardFilters] = useState<DashboardFilters>(initialDashboardFilters);
+  const [dashboardFilters, setDashboardFilters] = useState<DashboardFilters>(
+    initialDashboardFilters,
+  );
   const [filterModalOpen, setFilterModalOpen] = useState(false);
   /** Pre-resolved project IDs from project-level filters (name/status/responsável/participante).
    *  null = no restriction. [] = nothing matches. */
@@ -366,7 +372,10 @@ export default function Dashboard() {
 
       // Source 1: sprints whose project IS non-strategic
       if (scope.ids.length > 0) {
-        let q = supabase.from("sprints").select("id").in("project_id", scope.ids);
+        let q = supabase
+          .from("sprints")
+          .select("id")
+          .in("project_id", scope.ids);
         if (teamIds.length > 0) q = q.in("team_id", teamIds);
         const { data } = await q;
         collected.push(...(data ?? []).map((s: any) => s.id));
@@ -385,9 +394,10 @@ export default function Dashboard() {
     let q = supabase.from("sprints").select("id");
     if (teamIds.length > 0) q = q.in("team_id", teamIds);
     if (scope) {
-      q = scope.ids.length > 0
-        ? q.in("project_id", scope.ids)
-        : q.in("project_id", [EMPTY_ID]);
+      q =
+        scope.ids.length > 0
+          ? q.in("project_id", scope.ids)
+          : q.in("project_id", [EMPTY_ID]);
     }
     const { data } = await q;
     return (data ?? []).map((s: any) => s.id);
@@ -423,7 +433,8 @@ export default function Dashboard() {
     // Name + status (single Supabase query)
     if (filters.projectName || filters.status.length > 0) {
       let q = supabase.from("projects").select("id");
-      if (filters.projectName) q = (q as any).ilike("name", `%${filters.projectName}%`);
+      if (filters.projectName)
+        q = (q as any).ilike("name", `%${filters.projectName}%`);
       if (filters.status.length > 0) q = q.in("status", filters.status);
       const { data } = await q;
       ids = new Set((data || []).map((p: any) => p.id));
@@ -498,7 +509,9 @@ export default function Dashboard() {
       if (sprintIds !== null) {
         if (sprintIds.length > 0) {
           tasksQuery = includeNullSprintTasks
-            ? tasksQuery.or(`sprint_id.is.null,sprint_id.in.(${sprintIds.join(",")})`)
+            ? tasksQuery.or(
+                `sprint_id.is.null,sprint_id.in.(${sprintIds.join(",")})`,
+              )
             : tasksQuery.in("sprint_id", sprintIds);
         } else if (includeNullSprintTasks) {
           tasksQuery = tasksQuery.is("sprint_id", null);
@@ -528,26 +541,30 @@ export default function Dashboard() {
       projectsQuery = applyStrategicToProjects(projectsQuery, mergedScope);
       if (teamIds.length > 0) {
         // Union of: projects via sprints + projects explicitly linked via project_teams
-        const [{ data: sprintProjects }, { data: ptProjects }] = await Promise.all([
-          supabase
-            .from("sprints")
-            .select("project_id")
-            .in("team_id", teamIds)
-            .not("project_id", "is", null),
-          supabase
-            .from("project_teams")
-            .select("project_id")
-            .in("team_id", teamIds),
-        ]);
+        const [{ data: sprintProjects }, { data: ptProjects }] =
+          await Promise.all([
+            supabase
+              .from("sprints")
+              .select("project_id")
+              .in("team_id", teamIds)
+              .not("project_id", "is", null),
+            supabase
+              .from("project_teams")
+              .select("project_id")
+              .in("team_id", teamIds),
+          ]);
         const teamProjectIds = [
-          ...new Set([
-            ...(sprintProjects ?? []).map((s: any) => s.project_id),
-            ...(ptProjects ?? []).map((pt: any) => pt.project_id),
-          ].filter(Boolean)),
+          ...new Set(
+            [
+              ...(sprintProjects ?? []).map((s: any) => s.project_id),
+              ...(ptProjects ?? []).map((pt: any) => pt.project_id),
+            ].filter(Boolean),
+          ),
         ];
-        projectsQuery = teamProjectIds.length > 0
-          ? projectsQuery.in("id", teamProjectIds)
-          : projectsQuery.in("id", [EMPTY_ID]);
+        projectsQuery =
+          teamProjectIds.length > 0
+            ? projectsQuery.in("id", teamProjectIds)
+            : projectsQuery.in("id", [EMPTY_ID]);
       }
       const { data: projects, error: projectsError } = await projectsQuery;
 
@@ -570,7 +587,9 @@ export default function Dashboard() {
           .from("team_members")
           .select("user_id")
           .in("team_id", teamIds);
-        profileIds = [...new Set((teamMembersData ?? []).map((m: any) => m.user_id))];
+        profileIds = [
+          ...new Set((teamMembersData ?? []).map((m: any) => m.user_id)),
+        ];
       } else if (tasks && tasks.length > 0) {
         profileIds = [
           ...new Set(
@@ -597,8 +616,9 @@ export default function Dashboard() {
               full_name: profile.full_name,
               avatar_url: profile.avatar_url,
               tasks_count: memberTasks.length,
-              completed_count: memberTasks.filter((t: any) => t.status === "done")
-                .length,
+              completed_count: memberTasks.filter(
+                (t: any) => t.status === "done",
+              ).length,
             };
           });
           setTeamWorkload(workloadData);
@@ -610,7 +630,9 @@ export default function Dashboard() {
       // Fetch recent activities (scoped to team and/or strategic filter)
       let activityTasksQuery = supabase
         .from("tasks")
-        .select("id, title, status, project_id, sprint_id, created_at, updated_at")
+        .select(
+          "id, title, status, project_id, sprint_id, created_at, updated_at",
+        )
         .order("updated_at", { ascending: false })
         .limit(15);
       let activitySprintsQuery = supabase
@@ -626,7 +648,9 @@ export default function Dashboard() {
       if (sprintIds !== null) {
         if (sprintIds.length > 0) {
           activityTasksQuery = includeNullSprintTasks
-            ? activityTasksQuery.or(`sprint_id.is.null,sprint_id.in.(${sprintIds.join(",")})`)
+            ? activityTasksQuery.or(
+                `sprint_id.is.null,sprint_id.in.(${sprintIds.join(",")})`,
+              )
             : activityTasksQuery.in("sprint_id", sprintIds);
           activitySprintsQuery = activitySprintsQuery.in("id", sprintIds);
         } else if (includeNullSprintTasks) {
@@ -637,7 +661,10 @@ export default function Dashboard() {
           activitySprintsQuery = activitySprintsQuery.in("id", [EMPTY_ID]);
         }
       }
-      activityProjectsQuery = applyStrategicToProjects(activityProjectsQuery, mergedScope);
+      activityProjectsQuery = applyStrategicToProjects(
+        activityProjectsQuery,
+        mergedScope,
+      );
       const [tasksRes, sprintsRes2, projectsRes2] = await Promise.all([
         activityTasksQuery,
         activitySprintsQuery,
@@ -657,7 +684,9 @@ export default function Dashboard() {
           .from("projects")
           .select("id, name")
           .in("id", activityProjectIds);
-        projectNames?.forEach((p) => { projectNameMap[p.id] = p.name; });
+        projectNames?.forEach((p) => {
+          projectNameMap[p.id] = p.name;
+        });
       }
 
       const activities: Activity[] = [];
@@ -671,7 +700,9 @@ export default function Dashboard() {
             name: task.title,
             time: formatTimeAgo(task.updated_at || task.created_at),
             created_at: task.updated_at || task.created_at,
-            projectName: task.project_id ? projectNameMap[task.project_id] : undefined,
+            projectName: task.project_id
+              ? projectNameMap[task.project_id]
+              : undefined,
           });
         } else {
           activities.push({
@@ -681,7 +712,9 @@ export default function Dashboard() {
             name: task.title,
             time: formatTimeAgo(task.created_at),
             created_at: task.created_at,
-            projectName: task.project_id ? projectNameMap[task.project_id] : undefined,
+            projectName: task.project_id
+              ? projectNameMap[task.project_id]
+              : undefined,
           });
         }
       });
@@ -694,7 +727,9 @@ export default function Dashboard() {
           name: sprint.name,
           time: formatTimeAgo(sprint.created_at),
           created_at: sprint.created_at,
-          projectName: sprint.project_id ? projectNameMap[sprint.project_id] : undefined,
+          projectName: sprint.project_id
+            ? projectNameMap[sprint.project_id]
+            : undefined,
         });
       });
 
@@ -936,7 +971,10 @@ export default function Dashboard() {
       let prodMergedScope = prodScope;
       if (prodProjectLevelIds !== null) {
         if (prodScope === null) {
-          prodMergedScope = { ids: [...prodProjectLevelIds], includeNull: false };
+          prodMergedScope = {
+            ids: [...prodProjectLevelIds],
+            includeNull: false,
+          };
         } else {
           prodMergedScope = {
             ids: prodScope.ids.filter((id) => prodProjectLevelIds.has(id)),
@@ -958,7 +996,9 @@ export default function Dashboard() {
       if (prodSprintIds !== null) {
         if (prodSprintIds.length > 0) {
           prodQuery = includeNullSprintTasks
-            ? prodQuery.or(`sprint_id.is.null,sprint_id.in.(${prodSprintIds.join(",")})`)
+            ? prodQuery.or(
+                `sprint_id.is.null,sprint_id.in.(${prodSprintIds.join(",")})`,
+              )
             : prodQuery.in("sprint_id", prodSprintIds);
         } else if (includeNullSprintTasks) {
           prodQuery = prodQuery.is("sprint_id", null);
@@ -1064,11 +1104,29 @@ export default function Dashboard() {
     // Component-based widgets — receive teamId so they react to the filter
     switch (type) {
       case "activeProjects":
-        return <ActiveProjectsWidget teamIds={dashboardFilters.teamIds} strategicFilter={dashboardFilters.strategic} extraProjectIds={extraProjectIds} />;
+        return (
+          <ActiveProjectsWidget
+            teamIds={dashboardFilters.teamIds}
+            strategicFilter={dashboardFilters.strategic}
+            extraProjectIds={extraProjectIds}
+          />
+        );
       case "activeSprints":
-        return <ActiveSprintsWidget teamIds={dashboardFilters.teamIds} strategicFilter={dashboardFilters.strategic} extraProjectIds={extraProjectIds} />;
+        return (
+          <ActiveSprintsWidget
+            teamIds={dashboardFilters.teamIds}
+            strategicFilter={dashboardFilters.strategic}
+            extraProjectIds={extraProjectIds}
+          />
+        );
       case "actionLatency":
-        return <ActionLatencyWidget teamIds={dashboardFilters.teamIds} strategicFilter={dashboardFilters.strategic} extraProjectIds={extraProjectIds} />;
+        return (
+          <ActionLatencyWidget
+            teamIds={dashboardFilters.teamIds}
+            strategicFilter={dashboardFilters.strategic}
+            extraProjectIds={extraProjectIds}
+          />
+        );
       default:
         break;
     }
@@ -1171,63 +1229,117 @@ export default function Dashboard() {
                   <AreaChart data={productivityData}>
                     <defs>
                       {/* Stroke gradients — horizontal, light shade → rich shade */}
-                      <linearGradient id="prod-completed-stroke" x1="0" y1="0" x2="1" y2="0">
-                        <stop offset="0%"   stopColor="#6ee7b7" />
+                      <linearGradient
+                        id="prod-completed-stroke"
+                        x1="0"
+                        y1="0"
+                        x2="1"
+                        y2="0"
+                      >
+                        <stop offset="0%" stopColor="#6ee7b7" />
                         <stop offset="100%" stopColor="#059669" />
                       </linearGradient>
-                      <linearGradient id="prod-created-stroke" x1="0" y1="0" x2="1" y2="0">
-                        <stop offset="0%"   stopColor="#a5b4fc" />
+                      <linearGradient
+                        id="prod-created-stroke"
+                        x1="0"
+                        y1="0"
+                        x2="1"
+                        y2="0"
+                      >
+                        <stop offset="0%" stopColor="#a5b4fc" />
                         <stop offset="100%" stopColor="#4f46e5" />
                       </linearGradient>
                       {/* Fill gradients — vertical, semi-transparent area under each line */}
-                      <linearGradient id="prod-completed-fill" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%"   stopColor="#10b981" stopOpacity={0.18} />
-                        <stop offset="100%" stopColor="#10b981" stopOpacity={0} />
+                      <linearGradient
+                        id="prod-completed-fill"
+                        x1="0"
+                        y1="0"
+                        x2="0"
+                        y2="1"
+                      >
+                        <stop
+                          offset="0%"
+                          stopColor="#10b981"
+                          stopOpacity={0.18}
+                        />
+                        <stop
+                          offset="100%"
+                          stopColor="#10b981"
+                          stopOpacity={0}
+                        />
                       </linearGradient>
-                      <linearGradient id="prod-created-fill" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%"   stopColor="#6366f1" stopOpacity={0.15} />
-                        <stop offset="100%" stopColor="#6366f1" stopOpacity={0} />
+                      <linearGradient
+                        id="prod-created-fill"
+                        x1="0"
+                        y1="0"
+                        x2="0"
+                        y2="1"
+                      >
+                        <stop
+                          offset="0%"
+                          stopColor="#6366f1"
+                          stopOpacity={0.15}
+                        />
+                        <stop
+                          offset="100%"
+                          stopColor="#6366f1"
+                          stopOpacity={0}
+                        />
                       </linearGradient>
                     </defs>
 
                     <CartesianGrid
                       strokeDasharray="3 3"
-                      stroke={isDarkMode ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.06)"}
+                      stroke={
+                        isDarkMode
+                          ? "rgba(255,255,255,0.08)"
+                          : "rgba(0,0,0,0.06)"
+                      }
                     />
                     <XAxis
                       dataKey="label"
                       axisLine={false}
                       tickLine={false}
-                      tick={{ fill: isDarkMode ? "#94a3b8" : "#6b7280", fontSize: 11 }}
+                      tick={{
+                        fill: isDarkMode ? "#94a3b8" : "#6b7280",
+                        fontSize: 11,
+                      }}
                       interval={
                         productivityPeriod === "year" ||
                         productivityPeriod === "triennium" ||
                         productivityPeriod === "quinquennium"
-                          ? 1 : 0
+                          ? 1
+                          : 0
                       }
                       angle={
                         productivityPeriod === "quarter" ||
                         productivityPeriod === "triennium" ||
                         productivityPeriod === "quinquennium"
-                          ? -45 : 0
+                          ? -45
+                          : 0
                       }
                       textAnchor={
                         productivityPeriod === "quarter" ||
                         productivityPeriod === "triennium" ||
                         productivityPeriod === "quinquennium"
-                          ? "end" : "middle"
+                          ? "end"
+                          : "middle"
                       }
                       height={
                         productivityPeriod === "quarter" ||
                         productivityPeriod === "triennium" ||
                         productivityPeriod === "quinquennium"
-                          ? 50 : 30
+                          ? 50
+                          : 30
                       }
                     />
                     <YAxis
                       axisLine={false}
                       tickLine={false}
-                      tick={{ fill: isDarkMode ? "#94a3b8" : "#6b7280", fontSize: 12 }}
+                      tick={{
+                        fill: isDarkMode ? "#94a3b8" : "#6b7280",
+                        fontSize: 12,
+                      }}
                     />
                     <Tooltip
                       contentStyle={{
@@ -1250,14 +1362,57 @@ export default function Dashboard() {
                     {/* Custom legend with mini gradient bars — same glass style as donut legend */}
                     <Legend
                       content={() => (
-                        <Box sx={{ display: "flex", justifyContent: "center", gap: 3, mt: 1 }}>
+                        <Box
+                          sx={{
+                            display: "flex",
+                            justifyContent: "center",
+                            gap: 3,
+                            mt: 1,
+                          }}
+                        >
                           {[
-                            { label: "Concluídas", gradient: "linear-gradient(90deg, #6ee7b7 0%, #059669 100%)", fill: "rgba(16,185,129,0.15)" },
-                            { label: "Criadas",    gradient: "linear-gradient(90deg, #a5b4fc 0%, #4f46e5 100%)", fill: "rgba(99,102,241,0.12)" },
+                            {
+                              label: "Concluídas",
+                              gradient:
+                                "linear-gradient(90deg, #6ee7b7 0%, #059669 100%)",
+                              fill: "rgba(16,185,129,0.15)",
+                            },
+                            {
+                              label: "Criadas",
+                              gradient:
+                                "linear-gradient(90deg, #a5b4fc 0%, #4f46e5 100%)",
+                              fill: "rgba(99,102,241,0.12)",
+                            },
                           ].map(({ label, gradient, fill }) => (
-                            <Box key={label} sx={{ display: "flex", alignItems: "center", gap: 0.75, px: 1.5, py: 0.4, borderRadius: 2, bgcolor: fill }}>
-                              <Box sx={{ width: 20, height: 3, borderRadius: 2, background: gradient, boxShadow: `0 1px 3px ${fill}` }} />
-                              <Typography variant="caption" sx={{ color: isDarkMode ? "#94a3b8" : "#4b5563", fontWeight: 600, fontSize: "0.72rem" }}>
+                            <Box
+                              key={label}
+                              sx={{
+                                display: "flex",
+                                alignItems: "center",
+                                gap: 0.75,
+                                px: 1.5,
+                                py: 0.4,
+                                borderRadius: 2,
+                                bgcolor: fill,
+                              }}
+                            >
+                              <Box
+                                sx={{
+                                  width: 20,
+                                  height: 3,
+                                  borderRadius: 2,
+                                  background: gradient,
+                                  boxShadow: `0 1px 3px ${fill}`,
+                                }}
+                              />
+                              <Typography
+                                variant="caption"
+                                sx={{
+                                  color: isDarkMode ? "#94a3b8" : "#4b5563",
+                                  fontWeight: 600,
+                                  fontSize: "0.72rem",
+                                }}
+                              >
                                 {label}
                               </Typography>
                             </Box>
@@ -1277,9 +1432,19 @@ export default function Dashboard() {
                         fill: "#059669",
                         stroke: "#fff",
                         strokeWidth: 1.5,
-                        r: productivityPeriod === "triennium" || productivityPeriod === "year" || productivityPeriod === "quinquennium" ? 3 : 4,
+                        r:
+                          productivityPeriod === "triennium" ||
+                          productivityPeriod === "year" ||
+                          productivityPeriod === "quinquennium"
+                            ? 3
+                            : 4,
                       }}
-                      activeDot={{ r: 6, fill: "#059669", stroke: "#fff", strokeWidth: 2 }}
+                      activeDot={{
+                        r: 6,
+                        fill: "#059669",
+                        stroke: "#fff",
+                        strokeWidth: 2,
+                      }}
                     />
                     <Area
                       type="monotone"
@@ -1292,9 +1457,19 @@ export default function Dashboard() {
                         fill: "#4f46e5",
                         stroke: "#fff",
                         strokeWidth: 1.5,
-                        r: productivityPeriod === "triennium" || productivityPeriod === "year" || productivityPeriod === "quinquennium" ? 3 : 4,
+                        r:
+                          productivityPeriod === "triennium" ||
+                          productivityPeriod === "year" ||
+                          productivityPeriod === "quinquennium"
+                            ? 3
+                            : 4,
                       }}
-                      activeDot={{ r: 6, fill: "#4f46e5", stroke: "#fff", strokeWidth: 2 }}
+                      activeDot={{
+                        r: 6,
+                        fill: "#4f46e5",
+                        stroke: "#fff",
+                        strokeWidth: 2,
+                      }}
                     />
                   </AreaChart>
                 </ResponsiveContainer>
@@ -1316,7 +1491,7 @@ export default function Dashboard() {
               }}
             >
               <Typography variant="h6" fontWeight={700}>
-                Carga de Trabalho do Time
+                Carga de Trabalho
               </Typography>
               <AvatarGroup
                 max={4}
@@ -1696,11 +1871,36 @@ export default function Dashboard() {
         };
 
         const taskStatusData = [
-          { name: "A Fazer",      value: taskStats?.todo || 0,        color: "#6b7280", gradId: "todo"        },
-          { name: "Em Progresso", value: taskStats?.in_progress || 0, color: "#f59e0b", gradId: "in_progress" },
-          { name: "Em Revisão",   value: taskStats?.review || 0,      color: "#8b5cf6", gradId: "review"      },
-          { name: "Concluído",    value: taskStats?.done || 0,        color: "#10b981", gradId: "done"        },
-          { name: "Bloqueado",    value: taskStats?.blocked || 0,     color: "#ef4444", gradId: "blocked"     },
+          {
+            name: "A Fazer",
+            value: taskStats?.todo || 0,
+            color: "#6b7280",
+            gradId: "todo",
+          },
+          {
+            name: "Em Progresso",
+            value: taskStats?.in_progress || 0,
+            color: "#f59e0b",
+            gradId: "in_progress",
+          },
+          {
+            name: "Em Revisão",
+            value: taskStats?.review || 0,
+            color: "#8b5cf6",
+            gradId: "review",
+          },
+          {
+            name: "Concluído",
+            value: taskStats?.done || 0,
+            color: "#10b981",
+            gradId: "done",
+          },
+          {
+            name: "Bloqueado",
+            value: taskStats?.blocked || 0,
+            color: "#ef4444",
+            gradId: "blocked",
+          },
         ].filter((item) => item.value > 0);
 
         const insightText = getInsightText();
@@ -1744,12 +1944,29 @@ export default function Dashboard() {
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
                       <defs>
-                        {Object.entries(DONUT_GRADIENTS).map(([id, { light, rich }]) => (
-                          <linearGradient key={id} id={`donut-${id}`} x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%"   stopColor={light} stopOpacity={1} />
-                            <stop offset="100%" stopColor={rich}  stopOpacity={1} />
-                          </linearGradient>
-                        ))}
+                        {Object.entries(DONUT_GRADIENTS).map(
+                          ([id, { light, rich }]) => (
+                            <linearGradient
+                              key={id}
+                              id={`donut-${id}`}
+                              x1="0"
+                              y1="0"
+                              x2="0"
+                              y2="1"
+                            >
+                              <stop
+                                offset="0%"
+                                stopColor={light}
+                                stopOpacity={1}
+                              />
+                              <stop
+                                offset="100%"
+                                stopColor={rich}
+                                stopOpacity={1}
+                              />
+                            </linearGradient>
+                          ),
+                        )}
                       </defs>
                       <Pie
                         data={taskStatusData}
@@ -1762,7 +1979,10 @@ export default function Dashboard() {
                         stroke="none"
                       >
                         {taskStatusData.map((entry, index) => (
-                          <Cell key={`cell-${index}`} fill={`url(#donut-${entry.gradId})`} />
+                          <Cell
+                            key={`cell-${index}`}
+                            fill={`url(#donut-${entry.gradId})`}
+                          />
                         ))}
                       </Pie>
                       <Tooltip
@@ -1957,35 +2177,81 @@ export default function Dashboard() {
                               minWidth: 0,
                             }}
                           >
-                            <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 1 }}>
-                              <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, minWidth: 0, flex: 1 }}>
+                            <Box
+                              sx={{
+                                display: "flex",
+                                justifyContent: "space-between",
+                                alignItems: "flex-start",
+                                gap: 1,
+                              }}
+                            >
+                              <Box
+                                sx={{
+                                  display: "flex",
+                                  alignItems: "center",
+                                  gap: 0.75,
+                                  minWidth: 0,
+                                  flex: 1,
+                                }}
+                              >
                                 <Typography
                                   variant="caption"
                                   fontWeight={700}
-                                  sx={{ color: cfg.color, textTransform: "uppercase", letterSpacing: "0.04em", lineHeight: 1, flexShrink: 0 }}
+                                  sx={{
+                                    color: cfg.color,
+                                    textTransform: "uppercase",
+                                    letterSpacing: "0.04em",
+                                    lineHeight: 1,
+                                    flexShrink: 0,
+                                  }}
                                 >
                                   {item.label}
                                 </Typography>
                                 {item.projectName && (
                                   <>
-                                    <Typography variant="caption" sx={{ color: "text.disabled", lineHeight: 1, flexShrink: 0 }}>·</Typography>
                                     <Typography
                                       variant="caption"
-                                      sx={{ color: "text.disabled", lineHeight: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+                                      sx={{
+                                        color: "text.disabled",
+                                        lineHeight: 1,
+                                        flexShrink: 0,
+                                      }}
+                                    >
+                                      ·
+                                    </Typography>
+                                    <Typography
+                                      variant="caption"
+                                      sx={{
+                                        color: "text.disabled",
+                                        lineHeight: 1,
+                                        overflow: "hidden",
+                                        textOverflow: "ellipsis",
+                                        whiteSpace: "nowrap",
+                                      }}
                                     >
                                       {item.projectName}
                                     </Typography>
                                   </>
                                 )}
                               </Box>
-                              <Typography variant="caption" color="text.disabled" sx={{ flexShrink: 0, lineHeight: 1 }}>
+                              <Typography
+                                variant="caption"
+                                color="text.disabled"
+                                sx={{ flexShrink: 0, lineHeight: 1 }}
+                              >
                                 {item.time}
                               </Typography>
                             </Box>
                             <Typography
                               variant="body2"
                               fontWeight={500}
-                              sx={{ mt: 0.4, color: "text.primary", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+                              sx={{
+                                mt: 0.4,
+                                color: "text.primary",
+                                overflow: "hidden",
+                                textOverflow: "ellipsis",
+                                whiteSpace: "nowrap",
+                              }}
                             >
                               {item.name}
                             </Typography>
@@ -2089,21 +2355,31 @@ export default function Dashboard() {
                 <Box
                   onClick={() => setFilterModalOpen(true)}
                   sx={{
-                    display: "inline-flex", alignItems: "center", gap: 0.75,
-                    px: 1.5, py: 0.75, borderRadius: 99, cursor: "pointer",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 0.75,
+                    px: 1.5,
+                    py: 0.75,
+                    borderRadius: 99,
+                    cursor: "pointer",
                     userSelect: "none",
-                    bgcolor: activeCount > 0
-                      ? "rgba(99,102,241,0.1)"
-                      : isDark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.04)",
+                    bgcolor:
+                      activeCount > 0
+                        ? "rgba(99,102,241,0.1)"
+                        : isDark
+                          ? "rgba(255,255,255,0.06)"
+                          : "rgba(0,0,0,0.04)",
                     border: "1px solid",
-                    borderColor: activeCount > 0
-                      ? "rgba(99,102,241,0.4)"
-                      : "transparent",
+                    borderColor:
+                      activeCount > 0 ? "rgba(99,102,241,0.4)" : "transparent",
                     transition: "all 0.18s ease",
                     "&:hover": {
-                      bgcolor: activeCount > 0
-                        ? "rgba(99,102,241,0.15)"
-                        : isDark ? "rgba(255,255,255,0.10)" : "rgba(0,0,0,0.07)",
+                      bgcolor:
+                        activeCount > 0
+                          ? "rgba(99,102,241,0.15)"
+                          : isDark
+                            ? "rgba(255,255,255,0.10)"
+                            : "rgba(0,0,0,0.07)",
                     },
                   }}
                 >
@@ -2129,11 +2405,18 @@ export default function Dashboard() {
                   {activeCount > 0 && (
                     <Box
                       sx={{
-                        minWidth: 18, height: 18, borderRadius: 99,
-                        bgcolor: "#6366f1", color: "white",
-                        fontSize: "0.65rem", fontWeight: 700,
-                        display: "flex", alignItems: "center", justifyContent: "center",
-                        px: 0.5, flexShrink: 0,
+                        minWidth: 18,
+                        height: 18,
+                        borderRadius: 99,
+                        bgcolor: "#6366f1",
+                        color: "white",
+                        fontSize: "0.65rem",
+                        fontWeight: 700,
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        px: 0.5,
+                        flexShrink: 0,
                       }}
                     >
                       {activeCount}

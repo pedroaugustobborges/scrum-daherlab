@@ -44,6 +44,7 @@ import {
   LockReset,
   Edit,
   Badge,
+  Cake,
 } from "@mui/icons-material";
 import { Navigate } from "react-router-dom";
 import Navbar from "@/components/Navbar";
@@ -84,6 +85,7 @@ export default function AdminPanel() {
     password: "",
     fullName: "",
     cpf: "",
+    birthdate: "",
   });
 
   // Form state for editing user
@@ -129,7 +131,7 @@ export default function AdminPanel() {
   const stripCpf = (value: string) => value.replace(/\D/g, "");
 
   const handleCreateUser = async () => {
-    if (!newUserForm.email || !newUserForm.password || !newUserForm.fullName || !newUserForm.cpf) {
+    if (!newUserForm.email || !newUserForm.password || !newUserForm.fullName || !newUserForm.cpf || !newUserForm.birthdate) {
       toast.error("Por favor, preencha todos os campos obrigatórios");
       return;
     }
@@ -152,6 +154,7 @@ export default function AdminPanel() {
         user_password: newUserForm.password,
         user_full_name: newUserForm.fullName,
         user_cpf: cpfDigits,
+        user_birthdate: newUserForm.birthdate || null,
       });
 
       if (error) throw error;
@@ -159,7 +162,7 @@ export default function AdminPanel() {
       if (data?.success) {
         toast.success("Usuário criado com sucesso!");
         setCreateDialogOpen(false);
-        setNewUserForm({ email: "", password: "", fullName: "", cpf: "" });
+        setNewUserForm({ email: "", password: "", fullName: "", cpf: "", birthdate: "" });
         await fetchUsers();
       } else {
         throw new Error(data?.error || "Failed to create user");
@@ -899,6 +902,23 @@ export default function AdminPanel() {
                 ),
               }}
               helperText="CPF do colaborador (employee_internal_id no Humand)"
+            />
+            <TextField
+              fullWidth
+              label="Data de Nascimento *"
+              type="date"
+              value={newUserForm.birthdate}
+              onChange={(e) =>
+                setNewUserForm({ ...newUserForm, birthdate: e.target.value })
+              }
+              InputLabelProps={{ shrink: true }}
+              InputProps={{
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <Cake sx={{ color: "#6366f1" }} />
+                  </InputAdornment>
+                ),
+              }}
             />
             <TextField
               fullWidth

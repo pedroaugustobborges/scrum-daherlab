@@ -725,12 +725,12 @@ export default function EditProjectModal({
             </FormControl>
           </Box>
 
-          {/* ── Participação no Projeto ── */}
+          {/* ── Equipe do Projeto ── */}
           <Box>
             <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1.5 }}>
               <PersonAdd sx={{ color: "#6366f1", fontSize: 20 }} />
               <Typography variant="body2" fontWeight={600} color="text.secondary">
-                Participação no Projeto
+                Equipe do Projeto
               </Typography>
               <Chip
                 label="Opcional"

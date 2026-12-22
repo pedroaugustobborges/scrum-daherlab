@@ -589,7 +589,7 @@ export default function ProjectOverview() {
                     fontWeight={700}
                     sx={{ lineHeight: 1.2 }}
                   >
-                    Participação no Projeto
+                    Equipe do Projeto
                   </Typography>
                   <Typography variant="caption" color="text.secondary">
                     {membersLoading

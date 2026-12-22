@@ -63,6 +63,8 @@ function buildTaskItem(task: HierarchicalTask, index: number, zBase: number): Ta
     status: task.status,
     priority: task.priority,
     date: task.due_date ?? task.start_date ?? null,
+    completedAt: task.completed_at ?? null,
+    updatedAt: task.updated_at ?? null,
     position,
     x, y,
     width: TASK_W,
@@ -124,16 +126,35 @@ export default function TimelineView() {
     const missing = tasks
       .filter(t => !store.hasTask(t.id) && !store.isDismissed(t.id))
       .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
-    if (missing.length === 0) return
 
-    const baseIndex = store.taskItems.length
-    const zBase     = store.items.length
-    const newItems  = missing.map((task, i) => buildTaskItem(task, baseIndex + i, zBase))
-    store.batchAddItems(newItems)
+    if (missing.length > 0) {
+      const baseIndex = store.taskItems.length
+      const zBase     = store.items.length
+      const newItems  = missing.map((task, i) => buildTaskItem(task, baseIndex + i, zBase))
+      store.batchAddItems(newItems)
 
-    const totalTasks = baseIndex + missing.length
-    const needed     = requiredArrowEndX(totalTasks)
-    if (needed > store.timelineEndX) store.setTimelineEndX(needed)
+      const totalTasks = baseIndex + missing.length
+      const needed     = requiredArrowEndX(totalTasks)
+      if (needed > store.timelineEndX) store.setTimelineEndX(needed)
+    }
+
+    // Sync live DB fields (status, completedAt, updatedAt) into already-stored items
+    const taskMap = new Map(tasks.map(t => [t.id, t]))
+    store.taskItems.forEach(item => {
+      const src = taskMap.get(item.taskId)
+      if (!src) return
+      if (
+        item.status      !== src.status        ||
+        item.completedAt !== (src.completed_at ?? null) ||
+        item.updatedAt   !== (src.updated_at   ?? null)
+      ) {
+        store.updateItem(item.id, {
+          status:      src.status,
+          completedAt: src.completed_at ?? null,
+          updatedAt:   src.updated_at   ?? null,
+        } as Partial<TaskItem>)
+      }
+    })
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tasks, isLoading])
 

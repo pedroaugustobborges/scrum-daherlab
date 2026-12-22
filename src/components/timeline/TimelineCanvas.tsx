@@ -556,11 +556,34 @@ const TimelineCanvas = forwardRef<TimelineCanvasHandle, Props>(function Timeline
                 </Typography>
               )}
 
-              {task.date && (
+              {task.status === 'done' ? (
+                <Box sx={{
+                  position: 'absolute', bottom: 0, left: 0, right: 0,
+                  px: 1.5, py: 0.7,
+                  borderTop: '1px solid rgba(16,185,129,0.25)',
+                  borderRadius: '0 0 12px 12px',
+                  background: isDarkMode
+                    ? 'linear-gradient(90deg, rgba(16,185,129,0.12) 0%, rgba(16,185,129,0.05) 100%)'
+                    : 'linear-gradient(90deg, rgba(16,185,129,0.09) 0%, rgba(16,185,129,0.03) 100%)',
+                  display: 'flex', alignItems: 'center', gap: 0.5,
+                }}>
+                  <Box sx={{ width: 10, height: 10, borderRadius: '50%', background: '#10b981', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                    <Box sx={{ width: 5, height: 5, borderRadius: '50%', background: 'white' }} />
+                  </Box>
+                  <Typography sx={{ fontSize: '9.5px', fontWeight: 700, color: '#10b981', letterSpacing: '0.01em', lineHeight: 1 }}>
+                    {(() => {
+                      const ts = task.completedAt ?? task.updatedAt
+                      return ts
+                        ? `Concluído em ${new Date(ts).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' })}`
+                        : 'Concluído'
+                    })()}
+                  </Typography>
+                </Box>
+              ) : task.date ? (
                 <Typography sx={{ display: 'block', position: 'absolute', bottom: 8, left: 12, fontSize: '10px', color: '#9ca3af', fontWeight: 600 }}>
                   {new Date(task.date).toLocaleDateString('pt-BR')}
                 </Typography>
-              )}
+              ) : null}
             </Box>
           )
         })}

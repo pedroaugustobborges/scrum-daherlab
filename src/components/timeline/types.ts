@@ -27,6 +27,8 @@ export interface TaskItem extends BaseItem {
   status: string
   priority: string
   date: string | null
+  completedAt: string | null
+  updatedAt: string | null
   position: TaskPosition
 }
 

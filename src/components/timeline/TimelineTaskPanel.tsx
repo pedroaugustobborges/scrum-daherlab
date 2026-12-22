@@ -14,6 +14,7 @@ import {
   DirectionsRun as RunIcon,
   ExpandMore as ExpandMoreIcon,
   ExpandLess as ExpandLessIcon,
+  TaskAlt as TaskAltIcon,
 } from '@mui/icons-material'
 import { useTheme } from '@/contexts/ThemeContext'
 import type { HierarchicalTask } from '@/types/hybrid'
@@ -474,6 +475,30 @@ export default function TimelineTaskPanel({
                     </Typography>
                   )}
                 </Box>
+
+                {task.status === 'done' && (
+                  <Box sx={{
+                    mx: -1.5, mb: -1.5, mt: 0.25,
+                    px: 1.5, py: 0.7,
+                    borderTop: '1px solid rgba(16,185,129,0.2)',
+                    borderRadius: '0 0 10px 10px',
+                    background: isDarkMode
+                      ? 'linear-gradient(90deg, rgba(16,185,129,0.1) 0%, rgba(16,185,129,0.05) 100%)'
+                      : 'linear-gradient(90deg, rgba(16,185,129,0.07) 0%, rgba(16,185,129,0.03) 100%)',
+                    display: 'flex', alignItems: 'center', gap: 0.6,
+                  }}>
+                    <TaskAltIcon sx={{ fontSize: 11, color: '#10b981', flexShrink: 0 }} />
+                    <Typography sx={{
+                      fontSize: '9.5px', fontWeight: 700,
+                      color: '#10b981', letterSpacing: '0.01em',
+                      lineHeight: 1,
+                    }}>
+                      {task.completed_at || task.updated_at
+                        ? `Concluído em ${new Date(task.completed_at ?? task.updated_at).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' })}`
+                        : 'Concluído'}
+                    </Typography>
+                  </Box>
+                )}
               </Box>
             )
           })}

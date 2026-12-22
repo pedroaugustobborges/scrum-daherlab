@@ -152,7 +152,6 @@ export default function FestivityModal({ festivity, open, onClose }: FestivityMo
       }}
       sx={{
         "& .MuiBackdrop-root": {
-          backdropFilter: "blur(8px)",
           backgroundColor: "rgba(0,0,0,0.55)",
         },
       }}

@@ -52,8 +52,7 @@ export default function Modal({ open, onClose, title, children, maxWidth = 'sm' 
       }}
       sx={{
         '& .MuiBackdrop-root': {
-          backdropFilter: 'blur(8px)',
-          backgroundColor: isDarkMode ? 'rgba(0, 0, 0, 0.6)' : 'rgba(0, 0, 0, 0.4)',
+          backgroundColor: isDarkMode ? 'rgba(0, 0, 0, 0.65)' : 'rgba(0, 0, 0, 0.5)',
         },
       }}
     >

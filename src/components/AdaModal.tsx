@@ -101,8 +101,7 @@ export default function AdaModal({ open, onClose }: AdaModalProps) {
       }}
       sx={{
         "& .MuiBackdrop-root": {
-          backdropFilter: "blur(8px)",
-          backgroundColor: "rgba(0, 0, 0, 0.4)",
+          backgroundColor: "rgba(0, 0, 0, 0.55)",
         },
       }}
     >

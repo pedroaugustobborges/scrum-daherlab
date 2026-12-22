@@ -289,7 +289,6 @@ export default function ProjectCreationWizard({
         alignItems: 'center',
         justifyContent: 'center',
         bgcolor: 'rgba(0, 0, 0, 0.5)',
-        backdropFilter: 'blur(4px)',
       }}
     >
       <Fade in={open}>

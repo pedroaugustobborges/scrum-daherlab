@@ -219,7 +219,6 @@ export default function TeamMemberDetailModal({
       }}
       sx={{
         "& .MuiBackdrop-root": {
-          backdropFilter: "blur(8px)",
           backgroundColor: "rgba(0, 0, 0, 0.3)",
         },
       }}
@@ -243,7 +242,6 @@ export default function TeamMemberDetailModal({
             right: 12,
             color: "white",
             bgcolor: "rgba(255,255,255,0.15)",
-            backdropFilter: "blur(10px)",
             "&:hover": {
               bgcolor: "rgba(255,255,255,0.25)",
               transform: "rotate(90deg)",
@@ -289,7 +287,6 @@ export default function TeamMemberDetailModal({
                 bgcolor: "rgba(255,255,255,0.2)",
                 color: "white",
                 fontWeight: 600,
-                backdropFilter: "blur(10px)",
                 "& .MuiChip-label": { px: 1.5 },
               }}
             />

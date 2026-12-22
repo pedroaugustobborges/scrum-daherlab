@@ -180,8 +180,7 @@ export default function DeleteSprintModal({
       }}
       sx={{
         "& .MuiBackdrop-root": {
-          backdropFilter: "blur(8px)",
-          backgroundColor: isDarkMode ? "rgba(0,0,0,0.65)" : "rgba(0,0,0,0.4)",
+          backgroundColor: isDarkMode ? "rgba(0,0,0,0.65)" : "rgba(0,0,0,0.55)",
         },
       }}
     >

@@ -300,7 +300,6 @@ export default function TasksByStatusModal({
       }}
       sx={{
         "& .MuiBackdrop-root": {
-          backdropFilter: "blur(8px)",
           backgroundColor: "rgba(0, 0, 0, 0.3)",
         },
       }}
@@ -323,7 +322,6 @@ export default function TasksByStatusModal({
             right: 12,
             color: "white",
             bgcolor: "rgba(255,255,255,0.15)",
-            backdropFilter: "blur(10px)",
             "&:hover": {
               bgcolor: "rgba(255,255,255,0.25)",
               transform: "rotate(90deg)",
@@ -344,7 +342,6 @@ export default function TasksByStatusModal({
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              backdropFilter: "blur(10px)",
             }}
           >
             <Typography variant="h5" sx={{ color: "white", fontWeight: 800 }}>

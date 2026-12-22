@@ -86,8 +86,7 @@ export default function BlockReasonModal({
       }}
       sx={{
         "& .MuiBackdrop-root": {
-          backdropFilter: "blur(8px)",
-          backgroundColor: "rgba(0, 0, 0, 0.3)",
+          backgroundColor: "rgba(0, 0, 0, 0.5)",
         },
       }}
     >
@@ -130,7 +129,6 @@ export default function BlockReasonModal({
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              backdropFilter: "blur(10px)",
             }}
           >
             <Block sx={{ color: "white", fontSize: 28 }} />

@@ -342,9 +342,6 @@ export default function DashboardFilterModal({ open, onClose, value, onApply }: 
           overflow: "hidden",
         },
       }}
-      BackdropProps={{
-        sx: { backdropFilter: "blur(4px)", bgcolor: "rgba(0,0,0,0.3)" },
-      }}
     >
       {/* ── Header ── */}
       <Box

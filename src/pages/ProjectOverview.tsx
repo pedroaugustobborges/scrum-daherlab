@@ -34,7 +34,7 @@ interface ProjectMember {
   id: string;
   full_name: string;
   avatar_url: string | null;
-  role: string;
+  roles: string[];
 }
 
 const ROLE_CONFIG: Record<string, { label: string; color: string }> = {
@@ -48,6 +48,13 @@ const ROLE_CONFIG: Record<string, { label: string; color: string }> = {
 
 // Role priority for deduplication (lower index = higher priority kept)
 const ROLE_PRIORITY = ["responsavel", "product_owner", "scrum_master", "developer", "stakeholder", "member"];
+
+const getPrimaryRole = (roles: string[]): string => {
+  for (const r of ROLE_PRIORITY) {
+    if (roles.includes(r)) return r;
+  }
+  return roles[0] ?? "member";
+};
 
 export default function ProjectOverview() {
   const { project, config } = useProjectContext();
@@ -116,11 +123,11 @@ export default function ProjectOverview() {
               id: pm.user_profile.id,
               full_name: pm.user_profile.full_name,
               avatar_url: pm.user_profile.avatar_url,
-              role: pm.role,
+              roles: (pm.role || "developer").split(",").filter(Boolean) as string[],
             }))
             .sort((a, b) => {
-              const pa = ROLE_PRIORITY.indexOf(a.role);
-              const pb = ROLE_PRIORITY.indexOf(b.role);
+              const pa = ROLE_PRIORITY.indexOf(getPrimaryRole(a.roles));
+              const pb = ROLE_PRIORITY.indexOf(getPrimaryRole(b.roles));
               const sa = pa === -1 ? 99 : pa;
               const sb = pb === -1 ? 99 : pb;
               if (sa !== sb) return sa - sb;
@@ -155,26 +162,27 @@ export default function ProjectOverview() {
           const p = tm.user_profile;
           if (!p?.id) return;
           const existing = unique.get(p.id);
+          const tmRoles = (tm.role || "developer").split(",").filter(Boolean) as string[];
           if (!existing) {
             unique.set(p.id, {
               id: p.id,
               full_name: p.full_name,
               avatar_url: p.avatar_url,
-              role: tm.role,
+              roles: tmRoles,
             });
           } else {
-            const ep = ROLE_PRIORITY.indexOf(existing.role);
-            const np = ROLE_PRIORITY.indexOf(tm.role);
+            const ep = ROLE_PRIORITY.indexOf(getPrimaryRole(existing.roles));
+            const np = ROLE_PRIORITY.indexOf(getPrimaryRole(tmRoles));
             if (np !== -1 && (ep === -1 || np < ep)) {
-              unique.set(p.id, { ...existing, role: tm.role });
+              unique.set(p.id, { ...existing, roles: tmRoles });
             }
           }
         });
 
         setMembers(
           Array.from(unique.values()).sort((a, b) => {
-            const pa = ROLE_PRIORITY.indexOf(a.role);
-            const pb = ROLE_PRIORITY.indexOf(b.role);
+            const pa = ROLE_PRIORITY.indexOf(getPrimaryRole(a.roles));
+            const pb = ROLE_PRIORITY.indexOf(getPrimaryRole(b.roles));
             if (pa !== pb) return pa - pb;
             return a.full_name.localeCompare(b.full_name);
           }),
@@ -253,7 +261,7 @@ export default function ProjectOverview() {
         // then exclude the removed member ──
         const toInsert = members
           .filter((m) => m.id !== memberId)
-          .map((m) => ({ project_id: project.id, user_id: m.id, role: m.role }));
+          .map((m) => ({ project_id: project.id, user_id: m.id, role: m.roles.join(",") }));
 
         if (toInsert.length > 0) {
           const { error } = await supabase.from("project_members").insert(toInsert);
@@ -684,7 +692,7 @@ export default function ProjectOverview() {
               /* Member cards */
               <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1.5 }}>
                 {members.map((member) => {
-                  const role = ROLE_CONFIG[member.role] ?? ROLE_CONFIG.member;
+                  const primaryRc = ROLE_CONFIG[getPrimaryRole(member.roles)] ?? ROLE_CONFIG.member;
                   return (
                     <Box
                       key={member.id}
@@ -697,8 +705,8 @@ export default function ProjectOverview() {
                         py: 1.5,
                         borderRadius: 2.5,
                         border: "1.5px solid",
-                        borderColor: alpha(role.color, 0.18),
-                        bgcolor: alpha(role.color, 0.05),
+                        borderColor: alpha(primaryRc.color, 0.18),
+                        bgcolor: alpha(primaryRc.color, 0.05),
                         cursor: "default",
                         transition: "all 0.22s ease",
                         // Remove button is hidden by default, shown on hover
@@ -708,10 +716,10 @@ export default function ProjectOverview() {
                           transition: "opacity 0.18s ease, transform 0.18s ease",
                         },
                         "&:hover": {
-                          borderColor: alpha(role.color, 0.45),
-                          bgcolor: alpha(role.color, 0.09),
+                          borderColor: alpha(primaryRc.color, 0.45),
+                          bgcolor: alpha(primaryRc.color, 0.09),
                           transform: "translateY(-3px)",
-                          boxShadow: `0 8px 20px ${alpha(role.color, 0.15)}`,
+                          boxShadow: `0 8px 20px ${alpha(primaryRc.color, 0.15)}`,
                           "& .member-remove-btn": {
                             opacity: 1,
                             transform: "scale(1)",
@@ -753,11 +761,11 @@ export default function ProjectOverview() {
                           sx={{
                             width: 44,
                             height: 44,
-                            bgcolor: role.color,
+                            bgcolor: primaryRc.color,
                             fontWeight: 700,
                             fontSize: "1rem",
-                            border: `2px solid ${alpha(role.color, 0.25)}`,
-                            boxShadow: `0 2px 8px ${alpha(role.color, 0.3)}`,
+                            border: `2px solid ${alpha(primaryRc.color, 0.25)}`,
+                            boxShadow: `0 2px 8px ${alpha(primaryRc.color, 0.3)}`,
                           }}
                         >
                           {member.full_name?.charAt(0)?.toUpperCase() ?? "?"}
@@ -805,19 +813,26 @@ export default function ProjectOverview() {
                         >
                           {member.full_name}
                         </Typography>
-                        <Chip
-                          label={role.label}
-                          size="small"
-                          sx={{
-                            mt: 0.5,
-                            height: 18,
-                            fontSize: "0.6rem",
-                            fontWeight: 700,
-                            bgcolor: role.color,
-                            color: "white",
-                            "& .MuiChip-label": { px: 1 },
-                          }}
-                        />
+                        <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.4, mt: 0.5 }}>
+                          {member.roles.map((r) => {
+                            const rc = ROLE_CONFIG[r] ?? ROLE_CONFIG.member;
+                            return (
+                              <Chip
+                                key={r}
+                                label={rc.label}
+                                size="small"
+                                sx={{
+                                  height: 18,
+                                  fontSize: "0.6rem",
+                                  fontWeight: 700,
+                                  bgcolor: rc.color,
+                                  color: "white",
+                                  "& .MuiChip-label": { px: 1 },
+                                }}
+                              />
+                            );
+                          })}
+                        </Box>
                       </Box>
                     </Box>
                   );
